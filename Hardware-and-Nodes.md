@@ -111,6 +111,20 @@ Talos manages the NVIDIA driver and container toolkit. The GPU Operator is confi
 > [!NOTE]
 > GPU availability is verified from Kubernetes node capacity. The GPU Operator's reconciliation health must be checked separately.
 
+## Node-Pinned Infrastructure
+
+Some workloads depend on specific nodes for hardware or network connectivity.
+
+| Node | Dependency |
+| :--- | :--- |
+| `metal4` | NVIDIA GPU, WotLK Worldserver |
+| `metal7` | WireGuard Gateway, WotLK Authserver, OCI media backend addresses |
+
+> [!IMPORTANT]
+> Maintenance on these nodes can interrupt services beyond the workloads directly running on them. Review external routing and application dependencies before taking either node offline.
+
+See [[WireGuard]] and [[Network Architecture]].
+
 ## Talos Node Management
 
 Talos Linux is managed through its API rather than traditional SSH administration.
