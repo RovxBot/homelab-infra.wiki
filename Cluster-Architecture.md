@@ -136,6 +136,8 @@ Cilium provides the primary Kubernetes CNI using Geneve encapsulation.
 | Service Proxy | kube-proxy |
 | Network Policy Enforcement | Disabled intentionally |
 | Public Routing | Cloudflare Tunnel / WireGuard |
+| CNI Chaining | portmap |
+| Public Edge Reverse Proxy | Caddy |
 
 The cluster uses Cloudflare Tunnel for managed public services and a separate Oracle Cloud WireGuard edge for selected applications.
 
