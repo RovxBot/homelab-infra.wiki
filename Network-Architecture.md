@@ -263,6 +263,10 @@ WireGuard connects the Oracle Cloud edge to the home network.
 | Gateway Replicas | 1 |
 | Routing | Encrypted tunnel with NAT |
 | Administration | Dedicated workstation peer |
+| OCI Interface | `wg0` |
+| Kubernetes Interface | `vps` |
+| OCI Tunnel MTU | 1370 |
+| TCP MSS Clamping | Enabled |
 
 The Kubernetes gateway provides access from the OCI edge to approved home-network backends.
 
