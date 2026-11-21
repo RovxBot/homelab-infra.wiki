@@ -104,6 +104,12 @@ Flux periodically checks for changes and ensures cluster resources match Git.
 
 Reconciliation can also be triggered by source changes or requested manually.
 
+### Configuration Rollouts
+
+Some workloads use Kustomize-generated ConfigMaps with content-based names. Changes to these configurations update the Deployment's ConfigMap reference and trigger a controlled rollout.
+
+Cloudflared uses this approach to apply tunnel routing changes without requiring manual connector restarts.
+
 ### Deployment Dependencies
 
 Some components must become ready before dependent components reconcile.
