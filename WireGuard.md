@@ -392,6 +392,9 @@ The canonical forwarding implementation is maintained in `vps-public-edge.sh`.
 > [!CAUTION]
 > Changes to Terraform cloud-init configuration do not automatically update the running VPS. Existing instance user-data changes are ignored to prevent unintended instance replacement.
 
+> [!IMPORTANT]
+> Ignoring cloud-init user-data changes prevents one specific cause of instance replacement. It does not prevent all destructive Terraform changes.
+
 See [[Oracle Cloud Infrastructure]] and [[Disaster Recovery]].
 
 ---
