@@ -170,24 +170,13 @@ B2 lifecycle processing complements native backup cleanup. It does not replace i
 
 ## Backup Retention
 
-Backup retention is deliberately separated by workload.
+Backup retention is managed independently by Longhorn and Restic.
 
-| Backup Type | Retention Policy |
-| :--- | :--- |
-| Longhorn Volume | Newest completed backup per volume |
-| Longhorn System | Newest successful system archive |
-| Retired Longhorn Volume | Latest recovery point until explicitly approved for deletion |
-| Immich Photos | Newest successful snapshot for the configured source |
-| Gitea Cold Backup | 14 daily, 8 weekly and 12 monthly |
-| Recovery Archives | Independent, reviewed retention |
+Longhorn and Immich use a latest-recovery-point design, while Gitea maintains extended historical retention.
 
-Longhorn and Immich prioritise a usable current recovery point with minimal ongoing storage consumption.
+Backblaze lifecycle rules remove obsolete object versions without determining which application backup sets should be retained.
 
-Gitea retains additional historical recovery points because repository history, metadata and development artifacts require a different recovery model.
-
-Restic pruning for Gitea is performed as deliberate maintenance rather than automatic pruning after every capture.
-
-See [[Backup and Recovery]] for schedules and recovery validation.
+See [[Backup and Recovery]] for backup schedules, retention policies and restoration procedures.
 
 ## Backup Inventory Polling
 
