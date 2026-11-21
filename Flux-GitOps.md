@@ -59,6 +59,18 @@ Manifests   HelmRelease
 | Helm Controller | Installs and manages Helm releases |
 | Notification Controller | Flux event and notification handling |
 
+### Controller Security
+
+| Control | Configuration |
+| :--- | :--- |
+| Cross-namespace Kustomization references | Disabled |
+| Remote Kustomize bases | Disabled |
+| Pod Security Admission | Restricted |
+| Controller Images | Digest pinned |
+| Git Source Authentication | Anonymous public repository read |
+
+These settings reduce external configuration dependencies and restrict Flux's Kustomize reconciliation boundaries.
+
 ## Repository Structure
 
 Flux bootstraps from `clusters/home` and manages the remaining infrastructure and applications.
