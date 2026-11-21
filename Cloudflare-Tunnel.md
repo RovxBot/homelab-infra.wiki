@@ -195,10 +195,13 @@ Applications use different authentication models depending on their client requi
 | Model | Examples |
 | :--- | :--- |
 | Cloudflare Access | Homepage and protected media management tools |
-| Native Entra SSO | Gitea, Stirling PDF |
+| Native Entra SSO | Gitea, Vaultwarden, Stirling PDF |
 | Proxy-based Entra SSO | OpenBrew |
-| Application Authentication | Vaultwarden |
+| Application Authentication | Applications using independent native credentials |
 | OAuth | Gitea MCP and Kubernetes Diagnostics MCP |
+
+See [[Identity and Access]] for the complete authentication architecture.
+
 
 Cloudflare Access policies are managed separately from the Kubernetes tunnel routing configuration.
 
