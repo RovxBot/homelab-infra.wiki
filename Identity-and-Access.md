@@ -127,6 +127,10 @@ Hosted MCP integrations use independent OAuth authentication and authorisation b
 | Gitea MCP | Gitea OAuth | Signed-in user's repository permissions and permitted tools |
 | Kubernetes Diagnostics MCP | Entra OAuth | Restricted, read-only cluster diagnostics |
 
+The Kubernetes Diagnostics MCP ServiceAccount is more restrictive than the human viewer role. It does not permit ConfigMap reads, resource watching or interactive container operations.
+
+See [[Kubernetes RBAC]] for the permission boundaries.
+
 The Kubernetes Diagnostics MCP service uses a dedicated Kubernetes ServiceAccount and does not inherit the administrator's Kubernetes privileges.
 
 See [[Gitea]] and [[Kubernetes Diagnostics]].
