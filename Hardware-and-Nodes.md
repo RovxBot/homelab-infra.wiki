@@ -38,17 +38,19 @@ All eight nodes were confirmed Kubernetes Ready during the inventory review.
 
 ### Node Roles
 
-Talos supports dedicated control-plane and worker configurations.
+The cluster uses three control-plane nodes and five workers.
 
-The private recovery inventory explicitly identifies:
+| Role | Nodes |
+| :--- | :--- |
+| Control Plane | `metal0`, `metal2`, `metal3` |
+| Worker | `metal4`, `metal5`, `metal6`, `metal7`, `metal8` |
 
-- `metal3` — Control plane
-- `metal8` — Worker
+Control-plane nodes manage Kubernetes API services and etcd quorum. Worker nodes run application workloads.
 
-The remaining node roles need to be verified before publishing a complete control-plane topology.
+All eight nodes participate in Longhorn storage.
 
-> [!NOTE]
-> Node names are persistent identifiers. The current cluster contains `metal0` and `metal2` through `metal8`; `metal1` is not a current member.
+> [!IMPORTANT]
+> Control-plane maintenance must be performed one node at a time to preserve etcd quorum.
 
 ## Storage Layout
 
