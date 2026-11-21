@@ -71,6 +71,10 @@ Manifests   HelmRelease
 
 These settings reduce external configuration dependencies and restrict Flux's Kustomize reconciliation boundaries.
 
+GitOps repository access forms part of the cluster's privileged access boundary. Flux can reconcile RBAC definitions and infrastructure resources, so repository write permissions, branch protection and pull request review are security-critical controls.
+
+See [[Kubernetes RBAC]].
+
 ## Repository Structure
 
 Flux bootstraps from `clusters/home` and manages the remaining infrastructure and applications.
