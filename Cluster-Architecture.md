@@ -27,9 +27,9 @@ The platform uses Flux CD to manage infrastructure and application deployments t
 
 ## Cluster Nodes
 
-All eight nodes participate in Kubernetes and contribute storage to Longhorn.
+All eight nodes participate in Kubernetes and are registered as Longhorn storage nodes. Individual disks may become unschedulable when capacity thresholds are reached.
 
-| Node | CPU Cores | Memory | Additional Hardware |
+| Node | Logical CPUs | Memory | Additional Hardware |
 | :--- | ---: | ---: | :--- |
 | `metal0` | 4 | 8 GB | — |
 | `metal2` | 4 | 8 GB | — |
@@ -41,7 +41,7 @@ All eight nodes participate in Kubernetes and contribute storage to Longhorn.
 | `metal8` | 4 | 16 GB | — |
 | **Total** | **40** | **104 GB** | **1 GPU** |
 
-*CPU and memory figures are rounded physical capacity, not allocatable Kubernetes resources.*
+*CPU values represent Kubernetes logical CPU capacity. Memory is rounded nominal capacity; allocatable resources are lower.*
 
 > [!NOTE]
 > Nodes have different hardware capabilities. Workload scheduling and storage placement must account for available CPU, memory, disk capacity, and GPU requirements.
