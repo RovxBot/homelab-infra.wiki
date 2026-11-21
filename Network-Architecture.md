@@ -199,6 +199,9 @@ Kubernetes Service
 Application
 ```
 
+> [!IMPORTANT]
+> Cloudflare Tunnel provides connectivity, not automatic application authentication. Cloudflare Access policies and native application authentication must be configured separately.
+
 Cloudflare routes directly to internal Kubernetes Services rather than using their LAN NodePorts.
 
 Authentication is provided through application-native authentication or Cloudflare Access, depending on the service.
