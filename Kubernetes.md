@@ -123,6 +123,8 @@ Applications are exposed according to their access requirements.
 | NodePort | Selected services accessible from trusted networks |
 | Cloudflare Tunnel | Managed external HTTPS routing |
 | WireGuard | Private networking and selected public-edge routing |
+| HostPort | Dedicated game-server listeners on selected nodes |
+| HostNetwork | Home Assistant LAN multicast and device discovery |
 
 > [!IMPORTANT]
 > NodePort services are intended for trusted-network access unless explicitly included in the approved edge design. They must not be exposed through unrestricted WAN port forwarding.
