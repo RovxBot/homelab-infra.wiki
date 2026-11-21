@@ -172,7 +172,7 @@ Talos and Kubernetes upgrades are deliberate maintenance operations, not automat
 1. Check cluster, etcd, Flux, and Longhorn health.
 2. Confirm Talos image, system extension, and Kubernetes compatibility.
 3. Verify current recovery credentials and backups.
-4. Upgrade one node at a time, starting with workers.
+4. Follow the upgrade sequence appropriate to the Talos and Kubernetes versions being deployed, maintaining one node at a time and preserving control-plane quorum.
 5. Confirm node readiness and storage health before proceeding.
 
 > [!WARNING]
