@@ -267,6 +267,9 @@ Administrator workstation private keys are maintained separately.
 > [!CAUTION]
 > Never commit decrypted WireGuard configurations, private keys, generated Terraform secret variables or Terraform state files.
 
+> [!NOTE]
+> SOPS protects WireGuard credentials stored in Git. Decrypted credentials may still be present in Terraform state or instance bootstrap metadata. Protect access to the HCP Terraform workspace accordingly.
+
 See [[SOPS and Secrets]].
 
 ## Configuration Ownership
