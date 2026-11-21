@@ -144,7 +144,9 @@ See [[Network Architecture]] and [[Cilium]].
 
 Longhorn provides distributed block storage and supports both RWO and RWX volumes. Backblaze B2 provides remote backup storage rather than live Kubernetes volume provisioning.
 
-See [[Longhorn]] and [[Backup and Recovery]].
+External NFS volumes require independent backup arrangements. Immich photo storage is backed up using Restic rather than Longhorn.
+
+See [[Backup and Recovery]], [[Longhorn]] and [[Backup and Recovery]].
 
 ## Security and Access
 
