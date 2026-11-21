@@ -182,35 +182,13 @@ Cilium uses Flux OCIRepository verification with keyless Cosign signatures, vali
 
 See [[Cilium]] for the implementation.
 
-
 ## Secrets Management
 
-Kubernetes secrets are encrypted using **SOPS and age**.
+Flux decrypts SOPS-encrypted Kubernetes manifests using the `sops-age` bootstrap Secret in the `flux-system` namespace.
 
-Encrypted manifests can be committed to Git without exposing their plaintext contents.
+The private age identity is maintained outside the public repository and retained through independent encrypted recovery material.
 
-```text
-SOPS-encrypted YAML
-        |
-        v
-     GitHub
-        |
-        v
-  Flux Reconciliation
-        |
-        v
-  In-cluster Decryption
-        |
-        v
- Kubernetes Secret
-```
-
-Flux uses the cluster-held `sops-age` identity for decryption.
-
-> [!CAUTION]
-> Never commit plaintext credentials, age private keys, kubeconfigs, or decrypted secrets. The decryption identity and recovery credentials must remain outside the public repository.
-
-See [[SOPS and Secrets]].
+See [[SOPS and Secrets]] for encryption, credential rotation and recovery procedures.
 
 ## Deployment Workflow
 
