@@ -19,6 +19,7 @@ The platform uses Flux CD to manage infrastructure and application deployments t
 | Operating System | Talos Linux |
 | Architecture | x86-64 |
 | Nodes | 8 |
+| Control Plane | 3 nodes, etcd quorum |
 | Container Runtime | containerd |
 | CNI | Cilium (Geneve) |
 | Storage | Longhorn |
