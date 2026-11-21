@@ -151,6 +151,16 @@ Helm versions, values, and upgrade behaviour are defined in Git.
 > [!WARNING]
 > Helm upgrade and rollback behaviour varies by release. Critical components such as Cilium and Longhorn have specific recovery policies and must not be treated as ordinary application updates.
 
+
+### Verified OCI Sources
+
+Critical components can use signed, digest-pinned OCI artifacts instead of conventional Helm repositories.
+
+Cilium uses Flux OCIRepository verification with keyless Cosign signatures, validating the upstream publisher identity before deployment.
+
+See [[Cilium]] for the implementation.
+
+
 ## Secrets Management
 
 Kubernetes secrets are encrypted using **SOPS and age**.
