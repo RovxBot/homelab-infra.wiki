@@ -80,7 +80,6 @@ Normal Kubernetes administration uses Entra OIDC authentication.
 
 > [!NOTE]
 > Kubernetes authenticates Entra users using their stable object ID (`oid`). Entra application roles are presented to Kubernetes as groups with the `entra:` prefix.
-```
 
 Kubernetes RBAC determines the permissions associated with each role.
 
