@@ -136,20 +136,13 @@ See [[Network Architecture]] and [[Cilium]].
 
 ## Persistent Storage
 
-Kubernetes uses PersistentVolumes (PV) and PersistentVolumeClaims (PVC) to provide storage to applications.
+| Storage Class | Purpose | Reclaim Policy |
+| :--- | :--- | :--- |
+| `longhorn` | General replicated persistent storage | Delete |
+| `longhorn-gitea-retain` | Gitea persistent storage | Retain |
+| `nfs` | External shared filesystem storage | Deployment-specific |
 
-| Storage | Purpose |
-| :--- | :--- |
-| Longhorn | Distributed persistent block storage |
-| NFS | Shared datasets and media storage |
-| Backblaze B2 | Off-cluster backup destination |
-
-Longhorn is the default Kubernetes StorageClass, with three replicas for standard volumes.
-
-Some applications use dedicated storage classes or existing NFS volumes.
-
-> [!WARNING]
-> Persistent storage is not automatically preserved when a PVC is deleted. Reclaim policies differ between storage classes; check the PV and its reclaim policy before deleting storage resources.
+Longhorn provides distributed block storage and supports both RWO and RWX volumes. Backblaze B2 provides remote backup storage rather than live Kubernetes volume provisioning.
 
 See [[Longhorn]] and [[Backup and Recovery]].
 
