@@ -132,6 +132,12 @@ Entra OIDC maps application roles into Kubernetes RBAC groups:
 
 Certificate-based recovery access remains available independently of Entra.
 
+Kubernetes OIDC authentication uses a public Entra application with browser-based login through `kubectl-oidc_login`. No client secret is required.
+
+The OIDC configuration applies to the Kubernetes API server only. Talos API administration continues to use client certificates.
+
+See [[Microsoft Entra ID]].
+
 > [!IMPORTANT]
 > Keep working recovery credentials available outside the cluster. An identity-provider outage must not prevent emergency infrastructure recovery.
 
