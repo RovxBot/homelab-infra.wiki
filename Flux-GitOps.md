@@ -207,6 +207,14 @@ Normal changes follow a review-and-merge process.
 5. Review and merge the change.
 6. Verify Flux reconciliation and workload health.
 
+### External Infrastructure
+
+Flux manages Kubernetes resources, not external cloud infrastructure.
+
+Oracle Cloud resources are managed separately through Terraform and HCP Terraform. Merging an OCI configuration change triggers a Terraform plan, while applying the change requires a deliberate manual workflow.
+
+See [[Oracle Cloud Infrastructure]].
+
 ### CI Validation
 
 The repository uses change-aware checks, including:
