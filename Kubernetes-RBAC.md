@@ -376,7 +376,9 @@ RBAC is one layer of the cluster's security architecture.
 
 RBAC does not provide network isolation or application-level authorisation.
 
-See [[Identity and Access]], [[Kyverno]] and [[Cilium]].
+SOPS protects credentials stored in Git. It does not prevent authorised Kubernetes identities from accessing decrypted Secrets or credentials available inside running containers.
+
+See [[Identity and Access]], [[Kyverno]] [[SOPS and Secrets]] and [[Cilium]].
 
 ## Troubleshooting
 
