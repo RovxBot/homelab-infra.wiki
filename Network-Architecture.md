@@ -285,6 +285,10 @@ Network security is provided through several layers.
 | Private Connectivity | WireGuard |
 | Kubernetes NetworkPolicy | Defined where required; enforcement disabled |
 
+
+> [!NOTE]
+> Cilium's Geneve overlay provides network encapsulation, not traffic encryption. WireGuard and TLS provide encryption for the applicable external connectivity paths.
+
 > [!CAUTION]
 > Do not assume that DNS-only Cloudflare records protect the OCI public IP. The OCI firewall and application authentication remain essential.
 
