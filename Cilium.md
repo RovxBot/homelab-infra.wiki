@@ -121,7 +121,11 @@ The Cilium agent capability configuration excludes `SYS_MODULE`, as Talos does n
 > [!CAUTION]
 > Do not enable Cilium-managed kernel filesystem mounts, eBPF host routing, or kube-proxy replacement without reviewing the Talos integration requirements.
 
-See [[Talos Linux]].
+Longhorn's V1 storage engine depends on host-originated iSCSI connectivity.
+
+Longhorn internal traffic restrictions remain disabled to preserve attachment and detachment compatibility with Talos and Cilium.
+
+See [[Talos Linux]] and [[Longhorn]].
 
 ## Service Routing and HostPort
 
