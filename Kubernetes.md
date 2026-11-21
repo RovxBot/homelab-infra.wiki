@@ -159,9 +159,12 @@ Kubernetes administration uses Entra OIDC with role-based access control.
 
 | Role | Access |
 | :--- | :--- |
-| `homelab.admin` | Cluster administration |
-| `homelab.operator` | Read access and selected pod operations |
-| `homelab.viewer` | Read-only diagnostics |
+| `homelab.admin` | Full cluster administration |
+| `homelab.operator` | Diagnostics, pod exec, attach and port-forwarding |
+| `homelab.viewer` | Read-only access to approved Kubernetes resources |
+
+> [!IMPORTANT]
+> The operator role does not have direct Secret API permissions, but pod execution and attachment can provide indirect access to sensitive application data. Treat operator access as privileged.
 
 Additional security controls include:
 
