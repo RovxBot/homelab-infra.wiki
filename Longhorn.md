@@ -201,11 +201,9 @@ See [[Backup and Recovery]] for backup schedules, retention procedures and resto
 
 The default Longhorn backup target uses Backblaze B2 through its S3-compatible API.
 
-Periodic backup inventory polling is disabled. Native backup operations request their own synchronisation, while externally initiated changes require an explicit refresh.
+Periodic backup inventory polling is disabled. Native backup operations request their own synchronisation.
 
-Current backup objects must not be expired using bucket upload-age rules because newer backups can reference older shared data blocks.
-
-See [[Backblaze B2]].
+See [[Backblaze B2]] for object lifecycle rules, remote storage configuration and cost management.
 
 ### CSI Snapshot Integration
 
