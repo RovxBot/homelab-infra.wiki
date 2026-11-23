@@ -165,6 +165,21 @@ Any future changes to Longhorn networking restrictions require dedicated attachm
 
 See [[Cilium]].
 
+### Security Assessment Storage
+
+Kubescape uses Longhorn-backed persistent storage for vulnerability databases and assessment results.
+
+Assessment execution and database replacement use additional capacity safeguards, including:
+
+- Healthy configured volume replicas.
+- Available filesystem space on database and report volumes.
+- Sufficient free space on each physical replica disk.
+- Additional headroom for database replacement and retained evidence.
+
+A healthy scanner Deployment does not establish sufficient capacity for a database update or an additional workload cohort.
+
+See [[Kubescape]].
+
 ## Snapshots and Backups
 
 Longhorn maintains separate local and remote recovery mechanisms.
