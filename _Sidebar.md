@@ -21,6 +21,7 @@
 - [[Kubernetes RBAC]]
 - [[SOPS and Secrets]]
 - [[Kyverno]]
+- [[Kubescape]]
 
 ### Storage & Backups
 - [[Longhorn]]
