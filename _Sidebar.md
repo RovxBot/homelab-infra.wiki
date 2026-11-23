@@ -16,34 +16,39 @@
 
 ### Identity and security
 - [[Identity and Access]]
-- [[Kubernetes Diagnostics]]
 - [[Microsoft Entra ID]]
 - [[Kubernetes RBAC]]
 - [[SOPS and Secrets]]
 - [[Kubescape]]
+- [[Kubernetes Diagnostics]]
 
 ### Storage and recovery
 - [[Longhorn]]
-- [[Disaster Recovery]]
 - [[Backblaze B2]]
 - [[Backup and Recovery]]
+- [[Disaster Recovery]]
 
 ### Operations and automation
 - [[Monitoring and Alerts]]
 - [[Cluster Maintenance]]
 - [[CI and GitHub Actions]]
+- [[Renovate]]
 - [[Gitea]]
 - [[Gitea Runners]]
-- [[Renovate]]
 
 ### Applications
 - [[Application Catalog]]
+- [[Home Assistant]]
+- [[Homepage]]
 - [[Immich]]
-- [[Home Assistant]]
-
-### Operations and applications
-- [[Renovate]]
-- [[Home Assistant]]
+- [[Vaultwarden]]
+- [[Media Stack]]
+- [[BirdNET-Go]]
+- [[OpenBrew]]
+- [[Stirling PDF]]
+- [[Koito]]
+- [[AzerothCore WotLK]]
+- [[SkyFire MoP]]
 
 ---
 

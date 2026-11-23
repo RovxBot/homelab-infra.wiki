@@ -12,10 +12,10 @@ The application catalog is a starting point for services deployed to `cooked-k8s
 | Application | Namespace | Purpose / access |
 | --- | --- | --- |
 | [[Immich]] | `immich` | Photos and videos; public OCI edge and native application login |
-| Vaultwarden | `security` | Encrypted password vault; Entra-integrated authentication |
+| [[Vaultwarden]] | `security` | Encrypted password vault; Entra-integrated authentication |
 | Home Assistant | `home-assistant` | Home automation, dashboards and local integrations |
-| Stirling PDF | `stirling-pdf` | PDF conversion and processing; Entra OIDC |
-| OpenBrew | `openbrew` | Brewing recipes and sessions; OAuth2 Proxy / Entra |
+| [[Stirling PDF]] | `stirling-pdf` | PDF conversion and processing; Entra OIDC |
+| [[OpenBrew]] | `openbrew` | Brewing recipes and sessions; OAuth2 Proxy / Entra |
 | Memos | `memos` | Notes and writing |
 | Wger | `wger` | Fitness and activity management |
 | Invoice Ninja | `invoiceninja` | Invoicing and business records |
@@ -26,12 +26,12 @@ The exact public route configuration belongs to [[Cloudflare Tunnel]] and [[Netw
 
 | Application | Namespace | Purpose |
 | --- | --- | --- |
-| Jellyfin | `media` | Media playback; OCI public edge with native authentication |
-| Jellyseerr | `media` | Media requests |
-| Sonarr / Radarr | `media` | TV and film library automation |
-| Prowlarr | `media` | Indexer management |
-| SABnzbd | `media` | Download processing |
-| Koito | `koito` | Music tracking and Last.fm scrobbling bridge |
+| [[Media Stack]] (Jellyfin) | `media` | Media playback; OCI public edge with native authentication |
+| Jellyseerr ([[Media Stack]]) | `media` | Media requests |
+| Sonarr / Radarr ([[Media Stack]]) | `media` | TV and film library automation |
+| Prowlarr ([[Media Stack]]) | `media` | Indexer management |
+| SABnzbd ([[Media Stack]]) | `media` | Download processing |
+| [[Koito]] | `koito` | Music tracking and Last.fm scrobbling bridge |
 
 The media stack uses multiple Services with distinct connectivity and authentication needs. Do not assume a Cloudflare Access browser gate can be added to machine-to-machine or native playback clients without testing them.
 
@@ -39,9 +39,9 @@ The media stack uses multiple Services with distinct connectivity and authentica
 
 | Application | Namespace | Purpose |
 | --- | --- | --- |
-| BirdNET-Go | `birdnet-go` | Local bird-sound detection from network camera audio |
+| [[BirdNET-Go]] | `birdnet-go` | Local bird-sound detection from network camera audio |
 | Mosquitto | Infrastructure-managed | MQTT message distribution for integrations |
-| Homepage | `homepage` | Application landing page and infrastructure status presentation |
+| [[Homepage]] | `homepage` | Application landing page and infrastructure status presentation |
 | Homepage assets | `homepage` | Separately served static dashboard assets |
 
 BirdNET-Go publishes events to Home Assistant via MQTT. Homepage's `pod-report` component also provides a health endpoint used by Gatus; it is not a general-purpose log archive.
@@ -50,8 +50,8 @@ BirdNET-Go publishes events to Home Assistant via MQTT. Homepage's `pod-report` 
 
 | Application | Namespace | Purpose |
 | --- | --- | --- |
-| AzerothCore WotLK | `wotlk` | WoW 3.3.5a game world, auth, databases and custom modules |
-| SkyFire MoP | `mop` | Separate Mists of Pandaria game realm |
+| [[AzerothCore WotLK]] | `wotlk` | WoW 3.3.5a game world, auth, databases and custom modules |
+| [[SkyFire MoP]] | `mop` | Separate Mists of Pandaria game realm |
 | Grimguzzler registration | `wotlk` | Game account registration frontend |
 | [[Gitea]] | `gitea` | Private Git, Actions, issues, releases and recovery |
 | [[Gitea Runners]] | `gitea-runners` | Two on-demand Linux CI runner pools |
