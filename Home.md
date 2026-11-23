@@ -3,7 +3,7 @@
 `cooked-k8s` is an eight-node, bare-metal Kubernetes environment built on Talos Linux. Its infrastructure and applications are declared in Git, reconciled by Flux, and operated with explicit security and recovery boundaries. This wiki explains how the system fits together, why it is designed this way, and how to inspect it safely.
 
 > [!IMPORTANT]
-> This is documentation of a personal, opinionated homelab—not a production-ready reference deployment. A merged manifest, a healthy controller, and an accepted end-to-end capability are different levels of evidence.
+> This is documentation of a personal, opinionated homelab, not a production-ready reference deployment. A merged manifest, a healthy controller, and an accepted end-to-end capability are different levels of evidence.
 
 ## Start here
 
