@@ -1,6 +1,6 @@
 # Renovate
 
-**Documentation approved for publication, 23 November 2026.** The permanent production-feedback changes remain proposed in [PR #2199](https://github.com/RovxBot/homelab-infra/pull/2199), which is still open. Publishing this page does not establish implementation or deployment acceptance. The [first-cycle evidence report](https://github.com/RovxBot/homelab-infra/blob/27eb8bbc69b21a722f36320735da5a72b1637196/docs/maintenance/renovate-2026-11-23.md) records the validated implementation head and remaining gates.
+The [first-cycle evidence report](https://github.com/RovxBot/homelab-infra/blob/27eb8bbc69b21a722f36320735da5a72b1637196/docs/maintenance/renovate-2026-11-23.md) records the validated implementation head and remaining gates.
 
 The hosted Renovate App owns discovery, the Dependency Dashboard and ordinary dependency PRs. Normal patches, image digests/pins and explicitly allowlisted minors share `renovate/weekly-maintenance`, Monday 06:00–17:59 Australia/Adelaide. The App must run during that window; configuration does not schedule the App itself. Automerge remains disabled. No PR/hour/branch cap blocks security work.
 
