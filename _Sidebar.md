@@ -16,6 +16,7 @@
 
 ### Identity and security
 - [[Identity and Access]]
+- [[Kubernetes Diagnostics]]
 - [[Microsoft Entra ID]]
 - [[Kubernetes RBAC]]
 - [[SOPS and Secrets]]
@@ -23,8 +24,22 @@
 
 ### Storage and recovery
 - [[Longhorn]]
+- [[Disaster Recovery]]
 - [[Backblaze B2]]
 - [[Backup and Recovery]]
+
+### Operations and automation
+- [[Monitoring and Alerts]]
+- [[Cluster Maintenance]]
+- [[CI and GitHub Actions]]
+- [[Gitea]]
+- [[Gitea Runners]]
+- [[Renovate]]
+
+### Applications
+- [[Application Catalog]]
+- [[Immich]]
+- [[Home Assistant]]
 
 ### Operations and applications
 - [[Renovate]]
