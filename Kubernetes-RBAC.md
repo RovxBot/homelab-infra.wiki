@@ -136,6 +136,25 @@ Read-only access is still sensitive because application logs, ConfigMaps and wor
 
 Applications and infrastructure components use independent ServiceAccounts rather than human administrative credentials.
 
+
+### Security and Incident Automation
+
+Security assessment and incident enrichment use dedicated Kubernetes ServiceAccounts.
+
+| Identity | Scope | Permissions |
+| :--- | :--- | :--- |
+| `kubescape-assessment` | Selected cluster inventory and namespace resources | Assessment requests, read-only inventory and bounded status updates |
+| `gatus-github-issue-sync` | Explicitly allowlisted namespaces and resources | Read-only diagnostic enrichment |
+
+The Kubescape assessment identity uses read-only workload and metrics inventory access, namespace-scoped assessment operations and permission to update one named status ConfigMap.
+
+The Gatus incident enrichment identity uses namespace-scoped permissions for selected workload, Pod, Event and Flux observations.
+
+Neither identity receives unrestricted cluster administration.
+
+> [!IMPORTANT]
+> These automation identities have different permissions from the Kubernetes Diagnostics MCP ServiceAccount. OAuth access to the MCP endpoint does not grant the caller access to the other automation identities.
+
 ### Scope
 
 | Resource | Purpose |
