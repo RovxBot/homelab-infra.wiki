@@ -16,17 +16,19 @@ Infrastructure and applications are managed declaratively through Git, with Flux
 | Component | Technology |
 | :--- | :--- |
 | **Cluster** | 8-node Talos Linux Kubernetes |
-| **GitOps** | Flux CD, Kustomize |
 | **Networking** | Cilium (Geneve), kube-proxy |
 | **Persistent Storage** | Longhorn (3-replica default) |
 | **Backups** | Backblaze B2 |
 | **Identity** | Microsoft Entra ID, OIDC |
 | **Secrets Management** | SOPS, age |
-| **Security** | Kyverno, Pod Security Admission, RBAC |
 | **External Access** | Cloudflare Tunnel, WireGuard |
 | **Cloud Infrastructure** | Oracle Cloud Infrastructure |
-| **Monitoring** | Gatus, Upptime |
-| **Automation** | GitHub Actions, Renovate |
+| Security | PSA, Kyverno admission policies, Kubescape posture and vulnerability assessments, scoped runtime canary |
+| Monitoring | Gatus service health and assessment freshness, GitHub incident automation, Upptime external status |
+| GitOps | Flux with reviewed namespace onboarding, dependency ordering and protected resource lifecycle |
+| Automation | GitHub Actions, self-hosted Gitea runners and grouped Renovate maintenance |
+
+
 
 ## Architecture
 
