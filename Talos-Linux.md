@@ -1,218 +1,70 @@
-
 # Talos Linux
 
-[Home](Home) / [Cluster Architecture](Cluster-Architecture) / **Talos Linux**
+[Home](Home) / **Talos Linux**
 
-## Overview
+Talos Linux is the immutable operating system for every node in `cooked-k8s`. Nodes are administered through the Talos API and declarative machine configuration rather than a conventional SSH shell. Kubernetes and Talos have separate administrative authentication and recovery paths.
 
-**Talos Linux** is the operating system for all eight nodes in `cooked-k8s`.
+## How Talos fits into the platform
 
-Talos is an immutable, API-managed Linux distribution designed specifically for Kubernetes. It replaces traditional server administration with declarative machine configuration.
+Talos starts and maintains Kubernetes control-plane and node services. Kubernetes then manages application workloads and infrastructure controllers. Flux is the source of Kubernetes configuration, **not** the owner of Talos machine configuration or operating-system upgrades.
 
-| Property | Configuration |
-| :--- | :--- |
-| Operating System | Talos Linux |
-| Architecture | AMD64 |
-| Nodes | 8 |
-| Control Plane | 3 nodes |
-| Workers | 5 nodes |
-| Container Runtime | containerd |
-| Management | `talosctl` |
-| Configuration | Declarative YAML |
+Machine patches, hardware-specific inventory and recovery guidance live in the private `TalosConfigs` repository. Generated machine configurations, `talosconfig`, cluster secrets and recovery certificates must not be committed to the public GitOps repository.
 
-> [!NOTE]
-> Talos does not provide conventional SSH administration or a general-purpose package manager. Node configuration and diagnostics are managed through the Talos API.
+## Configuration boundaries
 
-## Cluster Topology
+| Concern | Owner |
+| --- | --- |
+| Talos machine configuration and image schematic | Private Talos configuration repository |
+| Talos administrative access | Client certificates and `talosctl` |
+| Kubernetes human authentication | Entra OIDC and Kubernetes RBAC |
+| Kubernetes applications and infrastructure | Flux GitOps |
+| Persistent application data | Longhorn and external NFS |
 
-The cluster uses three control-plane nodes for Kubernetes API availability and etcd quorum.
+A Kubernetes administrator is not automatically a Talos administrator. Loss of Entra should not prevent a properly authorised operator from using protected certificate-based recovery access.
 
-| Role | Nodes | Responsibility |
-| :--- | :--- | :--- |
-| Control Plane | `metal0`, `metal2`, `metal3` | Kubernetes API, controllers, etcd |
-| Worker | `metal4`–`metal8` | Application workloads |
-| GPU | `metal4` | NVIDIA-accelerated workloads |
+## Platform integration
 
-All nodes contribute to Longhorn storage, including control-plane nodes.
+Cilium is the primary Geneve CNI, with kube-proxy retained. Talos mounts the BPF and cgroup filesystems used by Cilium, so Cilium is configured not to remount them. Host-originated iSCSI remains important for Longhorn's V1 engine.
 
-> [!IMPORTANT]
-> The control plane requires quorum to operate. Never perform simultaneous maintenance on multiple control-plane nodes.
+Control-plane nodes are also disk-bearing Longhorn participants. A Talos upgrade or reinstall can therefore affect etcd quorum, application scheduling and storage replicas at the same time. Plan all three boundaries together.
 
-See [[Hardware and Nodes]] for node resources and storage allocation.
+## Inspect Talos health
 
-## Configuration Management
-
-Talos configuration is maintained separately from Kubernetes GitOps configuration.
-
-| Location | Purpose |
-| :--- | :--- |
-| Private `TalosConfigs` repository | Reusable patches and recovery documentation |
-| Encrypted recovery storage | Complete machine configurations and credentials |
-| `homelab-infra` | Kubernetes infrastructure and applications |
-
-### Configuration Structure
-
-The private `TalosConfigs` repository contains:
-
-```text
-TalosConfigs/
-├── patches/
-│   ├── cluster-api-entra-oidc.yaml
-│   ├── cluster-network-cni-none.yaml
-│   ├── cluster-proxy-cilium-cidr.yaml
-│   ├── kubelet-node-ip-lan.json
-│   └── nodes/
-└── docs/
-    ├── node-inventory.md
-    └── runbooks/
-```
-
-These patches define reusable configuration changes. They are not complete machine configurations.
-
-> [!CAUTION]
-> Never commit generated machine configurations, `talosconfig`, kubeconfigs, cluster secrets, or private keys to Git. Even machine-configuration dry runs can expose sensitive material.
-
-## Cluster Networking
-
-Talos delegates Kubernetes pod networking to Cilium.
-
-| Component | Configuration |
-| :--- | :--- |
-| Primary CNI | Cilium |
-| Encapsulation | Geneve |
-| Cilium Pod CIDR | `10.245.0.0/16` |
-| Legacy Talos Node CIDR | `10.244.0.0/16` |
-| Service Proxy | kube-proxy |
-| Management LAN | `192.168.1.0/24` |
-
-### Network Configuration
-
-Three important configuration decisions are maintained through Talos patches:
-
-1. **CNI management:** Talos stops managing Flannel, allowing Cilium to own pod networking.
-2. **Node addresses:** Kubelet uses management LAN addresses instead of Cilium host interface addresses.
-3. **Service routing:** kube-proxy's ClusterCIDR is aligned with Cilium's actual pod range.
-
-> [!IMPORTANT]
-> The Talos Node CIDR and Cilium Pod CIDR are intentionally different. Do not attempt to consolidate them without a separate network migration plan.
-
-See [[Cilium]] and [[Network Architecture]].
-
-## GPU Integration
-
-`metal4` uses Talos system extensions for NVIDIA support.
-
-Talos provides the GPU driver and container toolkit. The NVIDIA GPU Operator handles device discovery and Kubernetes resource advertisement.
-
-| Component | Owner |
-| :--- | :--- |
-| NVIDIA Kernel Driver | Talos |
-| Container Toolkit | Talos |
-| GPU Discovery | NVIDIA GPU Operator |
-| Kubernetes GPU Resource | `nvidia.com/gpu` |
-
-> [!NOTE]
-> GPU driver and toolkit upgrades must remain compatible with the Talos image and kernel. The GPU Operator is not configured to install replacement host drivers.
-
-## Authentication and Access
-
-Talos administration and Kubernetes administration use separate authentication mechanisms.
-
-| Access | Authentication |
-| :--- | :--- |
-| Normal Kubernetes administration | Entra OIDC |
-| Talos API administration | Client certificates |
-| Emergency Kubernetes access | Recovery certificate credentials |
-
-Entra OIDC maps application roles into Kubernetes RBAC groups:
-
-- `homelab.admin`
-- `homelab.operator`
-- `homelab.viewer`
-
-Certificate-based recovery access remains available independently of Entra.
-
-Kubernetes OIDC authentication uses a public Entra application with browser-based login through `kubectl-oidc_login`. No client secret is required.
-
-The OIDC configuration applies to the Kubernetes API server only. Talos API administration continues to use client certificates.
-
-See [[Microsoft Entra ID]].
-
-> [!IMPORTANT]
-> Keep working recovery credentials available outside the cluster. An identity-provider outage must not prevent emergency infrastructure recovery.
-
-See [[Identity and Access]].
-
-## Node Management
-
-Talos is managed using `talosctl`, while Kubernetes workloads are managed through `kubectl` and Flux.
-
-### Basic Diagnostics
+From an authorised workstation with a functioning `talosconfig`:
 
 ```bash
-# Select local administrative credentials
-export TALOSCONFIG="$HOME/.config/talos/cooked-k8s/talosconfig-entra"
-export KUBECONFIG="$HOME/.config/talos/cooked-k8s/kubeconfig-entra"
-
-# Check Kubernetes nodes
+talosctl health
+talosctl version
 kubectl get nodes -o wide
-
-# Check Talos version for a selected node
-talosctl --nodes "$NODE_IP" version
-
-# Inspect node services
-talosctl --nodes "$NODE_IP" services
-
-# Check cluster-level reconciliation
-flux get kustomizations -A
+kubectl -n longhorn-system get volumes.longhorn.io
 ```
 
-Set `NODE_IP` to the intended node's management LAN address using the trusted node inventory.
+Use the Talos endpoint and node context defined in the protected configuration; do not copy examples containing private addresses or credentials into the public wiki. `talosctl health` checks the Talos/Kubernetes health surface, while Kubernetes and Longhorn commands establish workload and storage state.
 
-## Upgrades and Maintenance
+## Upgrade and recovery rules
 
-Talos and Kubernetes upgrades are deliberate maintenance operations, not automatic GitOps deployments.
-
-**Upgrade workflow:**
-
-1. Check cluster, etcd, Flux, and Longhorn health.
-2. Confirm Talos image, system extension, and Kubernetes compatibility.
-3. Verify current recovery credentials and backups.
-4. Follow the upgrade sequence appropriate to the Talos and Kubernetes versions being deployed, maintaining one node at a time and preserving control-plane quorum.
-5. Confirm node readiness and storage health before proceeding.
+1. Confirm the supported Talos-to-Kubernetes version path and the applicable upstream upgrade ordering.
+2. Check control-plane quorum, node pressure, Flux health and storage replica placement.
+3. Confirm a fresh, independently verified off-cluster recovery point.
+4. Follow the exact protected node-specific procedure, one node at a time.
+5. Validate Kubernetes readiness, networking, Longhorn replicas and application recovery before proceeding.
 
 > [!WARNING]
-> Do not reboot or upgrade multiple nodes simultaneously. Stop the maintenance sequence if node readiness, control-plane health, or Longhorn volume robustness fails.
+> Do not assume a universal “workers first” sequence for every Talos or Kubernetes version transition. Follow the specific supported upgrade procedure and preserve control-plane quorum and storage availability.
 
-See [[Cluster Maintenance]] for upgrade procedures.
+A node reinstall or disk replacement may require hardware-specific installation disk patches. Never recreate a node from a generic patch if the original disk layout or identity is uncertain.
 
-## Recovery
+## Troubleshoot
 
-Recovery is based on encrypted machine configurations, trusted credentials, and reusable Talos patches.
+| Symptom | First investigation |
+| --- | --- |
+| Talos API unavailable | Trusted WireGuard/LAN path, endpoint and client certificate |
+| Control-plane degraded | etcd quorum and Talos service health |
+| Node Ready but storage degraded | Longhorn disk and replica conditions |
+| Pods lose networking after reboot | Cilium, kube-proxy, generated CNI configuration |
+| Reinstalled node cannot rejoin | Node identity and protected machine configuration |
 
-The recovery process must preserve:
+## Related pages
 
-- Cluster identity and trust certificates.
-- Existing etcd membership and quorum.
-- Node-specific network configuration.
-- Correct Talos installation targets.
-- Longhorn disk identity and existing data.
-
-> [!CAUTION]
-> Never regenerate cluster secrets or bootstrap an existing cluster as a generic recovery step. These operations can invalidate existing trust or cluster state.
-
-See [[Disaster Recovery]] for recovery procedures.
-
----
-
-## Related Documentation
-
-- [[Cluster Architecture]]
-- [[Hardware and Nodes]]
-- [[Kubernetes]]
-- [[Cilium]]
-- [[Identity and Access]]
-- [[Cluster Maintenance]]
-- [[Disaster Recovery]]
-
-**Source:** Private `RovxBot/TalosConfigs` repository
+- [[Hardware and Nodes]] · [[Kubernetes]] · [[Cilium]] · [[Longhorn]]
+- [Talos upstream documentation](https://www.talos.dev/).

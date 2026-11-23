@@ -1,377 +1,77 @@
-
 # Backblaze B2
 
 [Home](Home) / **Backblaze B2**
 
-## Overview
+Backblaze B2 is the off-site object store for Longhorn, Restic and independently encrypted recovery archives. It is not used as the live Kubernetes PersistentVolume provisioner. Each backup application controls what constitutes a valid recovery point and when its data can be retired.
 
-Backblaze B2 provides off-site object storage for the `cooked-k8s` backup and disaster recovery architecture.
+## Backup destinations
 
-B2 stores Longhorn volume backups, Immich photo backups, independent Gitea backups and encrypted recovery material.
+| Bucket and prefix | Consumer |
+| --- | --- |
+| `cooked-k8s/longhorn/` | Longhorn volume and system backups |
+| `cooked-k8s/gitea/restic/` | Gitea application-consistent Restic backups |
+| `cooked-k8s/gitea/bootstrap/` | Independent encrypted recovery archives |
+| `cooked-photos/restic/immich-uploads/` | Immich uploads Restic repository |
 
-| Property | Configuration |
-| :--- | :--- |
-| Provider | Backblaze B2 |
-| Storage Type | Object Storage |
-| Region | `us-east-005` |
-| Backup Interfaces | S3-compatible API |
-| Backup Software | Longhorn / Restic |
-| Credentials | SOPS / age |
-| Retention | Application-managed |
-| Cost Management | Storage optimisation and spending alerts |
+The configured S3-compatible region is `us-east-005`, using `https://s3.us-east-005.backblazeb2.com`. Applications use separately protected credentials and, for Restic, an independent repository encryption password.
 
-B2 is used for backup and recovery rather than live application volume provisioning.
+## Responsibilities
 
-## Architecture
-
-~~~mermaid
-flowchart LR
-    subgraph Cluster["cooked-k8s"]
-        Volumes[Longhorn Volumes]
-        Photos[Immich Photo Storage]
-        Gitea[Gitea Data and Database]
-
-        Volumes --> LH[Longhorn Backup]
-        Photos --> Restic[Restic Photo Backup]
-        Gitea --> Cold[Gitea Cold Backup]
-    end
-
-    Recovery[Encrypted Recovery Archive]
-
-    subgraph B2["Backblaze B2"]
-        LHStore[Longhorn Backup Store]
-        PhotoStore[Photo Repository]
-        GitStore[Gitea Repository]
-        Bootstrap[Recovery Archives]
-    end
-
-    LH --> LHStore
-    Restic --> PhotoStore
-    Cold --> GitStore
-    Recovery --> Bootstrap
-~~~
-
-Each backup system owns its own backup format, retention and recovery process.
-
-## Configuration
-
-### Storage Destinations
-
-| Bucket | Prefix | Purpose |
-| :--- | :--- | :--- |
-| `cooked-k8s` | `longhorn/` | Longhorn volume and system backups |
-| `cooked-k8s` | `gitea/restic/` | Independent Gitea backups |
-| `cooked-k8s` | `gitea/bootstrap/` | Encrypted recovery archives |
-| `cooked-photos` | `restic/immich-uploads/` | Immich photo backups |
-
-The backup destinations remain logically separated, even where multiple backup systems share a bucket.
-
-### S3-Compatible Endpoint
-
-The configured B2 S3-compatible endpoint is:
-
-`https://s3.us-east-005.backblazeb2.com`
-
-Longhorn and Restic communicate directly with Backblaze using their respective S3-compatible storage implementations.
-
-### Backup Clients
-
-| Client | Responsibility |
-| :--- | :--- |
-| Longhorn | Persistent volume and system backups |
-| Restic | Encrypted, deduplicated Immich photo backups |
-| Gitea Backup | Consistent application, repository and database backups |
-| Recovery Export | Independently encrypted bootstrap credentials |
-
-See [[Longhorn]] and [[Backup and Recovery]].
-
-### Credentials
-
-Backup credentials are maintained in separate SOPS-encrypted Kubernetes Secrets.
-
-| Configuration | Purpose |
-| :--- | :--- |
-| `longhorn-b2-credentials.enc.yaml` | Longhorn backup target |
-| `restic-b2-photos.enc.yaml` | Immich photo backup repository |
-| `gitea-backup.enc.yaml` | Independent Gitea backup repository |
-
-Application keys should be restricted to the required buckets, prefixes and operations wherever supported.
-
-Restic repository passwords provide an additional encryption boundary independent of B2 account authentication.
-
-> [!IMPORTANT]
-> B2 application credentials and Restic repository passwords serve different purposes. Both must be recoverable before a Restic repository can be restored.
-
-See [[SOPS and Secrets]].
-
-## Object Lifecycle Management
-
-Backblaze lifecycle rules manage individual object versions rather than complete application backup sets.
-
-The reviewed lifecycle configuration preserves current objects and removes superseded or hidden object versions after one day.
-
-### Managed Lifecycle Rules
-
-| Bucket | Prefix | Delete Hidden Versions | Hide Current Objects |
-| :--- | :--- | :--- | :--- |
-| `cooked-k8s` | `longhorn/` | After 1 day | Disabled |
-| `cooked-photos` | `restic/immich-uploads/` | After 1 day | Disabled |
-
-The canonical lifecycle configuration is maintained in:
-
-[`ops/longhorn/b2-object-lifecycle.json`](https://github.com/RovxBot/homelab-infra/blob/main/ops/longhorn/b2-object-lifecycle.json)
-
-Example lifecycle rule:
-
-~~~json
-{
-  "fileNamePrefix": "longhorn/",
-  "daysFromHidingToDeleting": 1,
-  "daysFromUploadingToHiding": null
-}
-~~~
-
-These rules do not apply to the independent Gitea backup or bootstrap prefixes.
-
-### Shared Backup Data
-
-Longhorn and Restic backup systems can reference data blocks shared between multiple recovery points.
-
-An object created during an older backup may still be required by the newest backup.
-
-~~~mermaid
+```mermaid
 flowchart TD
-    Old[Older Backup]
-    Latest[Latest Backup]
+    Longhorn[Longhorn backups] --> B2[B2 object storage]
+    Immich[Restic Immich] --> B2
+    Gitea[Restic Gitea] --> B2
+    Recovery[Encrypted bootstrap archive] --> B2
+    Native[Native backup retention] -->|retire unneeded objects| B2
+```
 
-    Old --> A[Shared Data Block]
-    Old --> B[Unneeded Data Block]
+B2 lifecycle handles hidden or superseded **object versions**. It does not understand which shared data blocks belong to the latest recoverable Longhorn backup or Restic snapshot.
 
-    Latest --> A
-    Latest --> C[New Data Block]
-~~~
+## Lifecycle rules
 
-When an older recovery point is removed, the backup application determines which blocks are no longer required.
+The reviewed rule set removes hidden versions under the managed Longhorn and Immich prefixes after one day, without hiding or expiring current objects by upload age.
 
 > [!CAUTION]
-> Never expire current backup objects based on their upload age. Doing so can remove shared data required by retained backups and make those backups unrestorable.
+> Never apply an age-based deletion rule to current backup objects. A recently created recovery point can depend on blocks uploaded much earlier. Use Longhorn and Restic native retention/garbage collection to determine what is safe to delete.
 
-### Native Garbage Collection
+The Gitea cold-backup and bootstrap prefixes have independent retention and must not accidentally inherit latest-only photo or Longhorn cleanup behaviour.
 
-Backup data must be retired through the application that owns it.
+## Cost and capacity
 
-| Backup System | Cleanup Mechanism |
-| :--- | :--- |
-| Longhorn | Native backup deletion and shared-block cleanup |
-| Restic | Snapshot retention and repository pruning |
-| B2 | Hidden and superseded object version lifecycle |
+The account's approximate AUD 5/month target is a guide, **not** a hard ceiling on safe recovery. Review actual billed usage, object versions, API operations and download allowances in the B2 account rather than embedding fixed dollar estimates in the wiki.
 
-B2 lifecycle processing complements native backup cleanup. It does not replace it.
+Prefer usage alerts over storage caps that could reject the next backup. Successful creation and verification of a replacement recovery point must precede retirement of the previous one.
 
-## Backup Retention
+Longhorn disables idle inventory polling (`pollInterval: 0s`) to avoid unnecessary operations. Native backup actions request synchronisation; externally changed data requires an explicit refresh.
 
-Backup retention is managed independently by Longhorn and Restic.
+## Review lifecycle configuration
 
-Longhorn and Immich use a latest-recovery-point design, while Gitea maintains extended historical retention.
+From the repository root, run the read-only review commands:
 
-Backblaze lifecycle rules remove obsolete object versions without determining which application backup sets should be retained.
+```bash
+python3 scripts/longhorn-b2-object-lifecycle.py --bucket cooked-k8s
+python3 scripts/longhorn-b2-object-lifecycle.py --bucket cooked-photos
+```
 
-See [[Backup and Recovery]] for backup schedules, retention policies and restoration procedures.
+An apply requires review of the exact bucket revision and a separately authorised change. Never use the provider console to delete arbitrary pack files or Longhorn backup objects as an ad hoc cost fix.
 
-## Backup Inventory Polling
+## Recovery boundary
 
-Longhorn's default backup target disables periodic inventory polling.
+The B2 credentials, Restic passwords and SOPS/age recovery material must be accessible from outside the failed Kubernetes cluster. The Gitea bootstrap archive is stored separately from the Restic repository it unlocks; a recovery plan must not rely on fetching its own password from that locked repository.
 
-~~~yaml
-spec:
-  pollInterval: "0s"
-~~~
+## Troubleshoot
 
-Native backup creation and deletion operations continue to request the synchronisation required for their operation.
+| Symptom | First check |
+| --- | --- |
+| Upload rejected | B2 key scope, endpoint and spend/storage caps |
+| Storage not shrinking | Native backup cleanup and hidden-version lifecycle delay |
+| Restic cannot open repository | Correct password, bucket/prefix and object integrity |
+| Longhorn inventory stale | Explicit target refresh; polling is intentionally off |
+| Restore blocked | Download caps, credentials and application-specific integrity |
 
-This reduces unnecessary idle requests without disabling backup or restore functionality.
+## Related pages
 
-An explicit inventory refresh is required when:
-
-- Backup data has changed outside the cluster.
-- Investigating externally created backups.
-- Preparing a recovery from an existing remote backup store.
-- Investigating failed backup cleanup that requires inventory synchronisation.
-
-> [!NOTE]
-> The backup target's last synchronisation time represents a previous observation. With periodic polling disabled, it is not a continuous availability check.
-
-## Cost Management
-
-The B2 cost-management strategy aims to minimise total account spending while preserving usable recovery points.
-
-The approved spending target is approximately AUD 5 per month across the account. This is a guide rather than a hard spending limit.
-
-Successful backups and restores take priority over achieving this target.
-
-### Cost Factors
-
-| Factor | Consideration |
-| :--- | :--- |
-| Stored Data | Total billable object storage |
-| Object Versions | Hidden and superseded objects awaiting deletion |
-| Downloads | Restore traffic and applicable free allowances |
-| API Operations | Current provider transaction pricing |
-| Currency Conversion | USD billing converted to AUD |
-| Taxes | Applicable charges |
-
-Use current provider pricing and measured account usage rather than fixed historical cost estimates.
-
-### Spending Controls
-
-Backblaze provides account-level spending controls and usage alerts.
-
-Storage caps can prevent new uploads when the configured threshold is reached. They do not reduce the amount of existing billable storage.
-
-> [!IMPORTANT]
-> Do not configure a storage cap merely to enforce the spending target. The account must have sufficient capacity to create and verify a replacement backup before retiring the previous recovery point.
-
-Spending alerts are preferred over restrictive storage caps.
-
-Any paid-download limits must be reviewed before a disaster recovery operation to avoid interrupting restoration.
-
-### Cost Optimisation
-
-The current design reduces unnecessary consumption through:
-
-- Latest-only Longhorn and Immich recovery retention.
-- Native shared-block garbage collection.
-- One-day hidden-version lifecycle rules.
-- Disabled idle Longhorn inventory polling.
-- Avoidance of redundant bucket inventory jobs.
-- Independent retention for workloads requiring historical recovery.
-
-Provider lifecycle processing and account usage statistics may take time to reflect completed cleanup.
-
-## Operations
-
-### Inspect the Longhorn Backup Target
-
-~~~bash
-kubectl -n longhorn-system get backuptargets.longhorn.io
-
-kubectl -n longhorn-system get systembackups.longhorn.io
-
-kubectl -n longhorn-system get backups.longhorn.io
-~~~
-
-These commands inspect Kubernetes backup metadata without directly listing B2 objects.
-
-### Review Bucket Lifecycle Rules
-
-The repository includes a guarded helper for reviewing the managed lifecycle configuration.
-
-From the repository root:
-
-~~~bash
-python3 scripts/longhorn-b2-object-lifecycle.py \
-  --bucket cooked-k8s
-
-python3 scripts/longhorn-b2-object-lifecycle.py \
-  --bucket cooked-photos
-~~~
-
-The default operation is read-only.
-
-The helper requires authorised access to the corresponding Kubernetes backup credentials.
-
-It inspects bucket configuration rather than enumerating backup data objects.
-
-### Apply Lifecycle Changes
-
-After reviewing the proposed rule and current bucket revision, apply the change using the exact reviewed revision.
-
-~~~bash
-python3 scripts/longhorn-b2-object-lifecycle.py \
-  --bucket cooked-k8s \
-  --apply --expected-revision REVISION
-~~~
-
-Replace `REVISION` with the revision returned by the read-only review.
-
-Process one bucket at a time and repeat the read-only inspection afterwards.
-
-The helper preserves unrelated lifecycle rules and refuses conflicting changes or unexpected bucket revisions.
-
-### Account Review
-
-Review the Backblaze account periodically for:
-
-- Storage usage by bucket.
-- Hidden or superseded object accumulation.
-- Download and transaction charges.
-- Current spending caps and alerts.
-- Application key permissions.
-- Unexpected storage growth.
-- Sufficient capacity for subsequent backups.
-
-Account configuration is managed separately from Kubernetes GitOps.
-
-A repository change does not automatically update Backblaze account spending controls.
-
-## Recovery Access
-
-Backup recovery must remain possible after complete cluster loss.
-
-Maintain independently accessible copies of:
-
-- Required B2 application credentials.
-- Restic repository passwords.
-- SOPS recovery identities.
-- Encrypted bootstrap archives.
-- Independent archive passphrases.
-
-The Gitea bootstrap archive is stored outside the Restic repository it unlocks.
-
-> [!CAUTION]
-> Do not make recovery credentials accessible only through the cluster or backup repository being recovered.
-
-See [[Disaster Recovery]].
-
-## Troubleshooting
-
-| Symptom | Investigation |
-| :--- | :--- |
-| Backup authentication fails | Application key, permissions and endpoint |
-| New uploads fail | Storage caps, quota and credentials |
-| Backup inventory appears outdated | Explicit Longhorn inventory refresh |
-| Storage remains high after deletion | Native cleanup and hidden object lifecycle |
-| Unexpected storage charges | Account-wide usage and retained backup volume |
-| Restore download fails | Download limits, credentials and network connectivity |
-| Restic repository cannot open | Repository password and object-store credentials |
-| Backup data blocks are missing | Lifecycle rules or unintended object deletion |
-
-Investigate using the backup application's native diagnostic tools before modifying bucket contents.
-
-Never manually delete backup manifests, shared blocks or Restic pack files to reduce storage consumption.
-
----
-
-## Related Documentation
-
-- [[Longhorn]]
-- [[Backup and Recovery]]
-- [[SOPS and Secrets]]
-- [[Gitea]]
-- [[Immich]]
-- [[Monitoring and Alerts]]
-- [[Disaster Recovery]]
-
-## Configuration Sources
-
-| Resource | Source |
-| :--- | :--- |
-| Longhorn Backup Target | [default-backup-target.yaml](https://github.com/RovxBot/homelab-infra/blob/main/infra/longhorn/default-backup-target.yaml) |
-| Bucket Lifecycle Rules | [b2-object-lifecycle.json](https://github.com/RovxBot/homelab-infra/blob/main/ops/longhorn/b2-object-lifecycle.json) |
-| Lifecycle Management | [longhorn-b2-object-lifecycle.py](https://github.com/RovxBot/homelab-infra/blob/main/scripts/longhorn-b2-object-lifecycle.py) |
-| Immich Photo Backup | [restic-immich-photos.yaml](https://github.com/RovxBot/homelab-infra/blob/main/infra/backups/restic-immich-photos.yaml) |
-| Gitea Backup | [apps/gitea/backups.yaml](https://github.com/RovxBot/homelab-infra/blob/main/apps/gitea/backups.yaml) |
-| Backblaze Documentation | [Cloud Storage Documentation](https://www.backblaze.com/docs/cloud-storage) |
-| Storage Pricing | [Backblaze Pricing](https://www.backblaze.com/cloud-storage/pricing) |
-| Transaction Pricing | [API Transaction Pricing](https://www.backblaze.com/cloud-storage/transaction-pricing) |
-| Account Spending Controls | [Data Caps and Alerts](https://www.backblaze.com/docs/cloud-storage-data-caps-and-alerts) |
+- [[Backup and Recovery]] · [[Longhorn]] · [[SOPS and Secrets]]
+- [Lifecycle rules](https://github.com/RovxBot/homelab-infra/blob/main/ops/longhorn/b2-object-lifecycle.json).
+- [Lifecycle review helper](https://github.com/RovxBot/homelab-infra/blob/main/scripts/longhorn-b2-object-lifecycle.py).

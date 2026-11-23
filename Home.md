@@ -1,96 +1,63 @@
+# cooked-k8s homelab
 
-# cooked-k8s
+`cooked-k8s` is an eight-node, bare-metal Kubernetes environment built on Talos Linux. Its infrastructure and applications are declared in Git, reconciled by Flux, and operated with explicit security and recovery boundaries. This wiki explains how the system fits together, why it is designed this way, and how to inspect it safely.
 
-**A personal Kubernetes homelab powered by Talos Linux and Flux GitOps.**
+> [!IMPORTANT]
+> This is documentation of a personal, opinionated homelab—not a production-ready reference deployment. A merged manifest, a healthy controller, and an accepted end-to-end capability are different levels of evidence.
 
-An eight-node, self-hosted infrastructure platform built for automation, security, reliability, and experimentation.
+## Start here
 
-Infrastructure and applications are managed declaratively through Git, with Flux continuously reconciling the cluster against the configuration stored in GitHub.
+| Area | Read this first | Then explore |
+| --- | --- | --- |
+| Platform | [[Cluster Architecture]] | [[Hardware and Nodes]], [[Talos Linux]], [[Kubernetes]] |
+| Delivery | [[Flux GitOps]] | [[Renovate]] |
+| Connectivity | [[Network Architecture]] | [[Cilium]], [[Cloudflare Tunnel]], [[WireGuard]], [[Oracle Cloud Infrastructure]] |
+| Identity and policy | [[Identity and Access]] | [[Microsoft Entra ID]], [[Kubernetes RBAC]], [[SOPS and Secrets]] |
+| Security assessment | [[Kubescape]] | [[Identity and Access]] |
+| Storage and continuity | [[Longhorn]] | [[Backblaze B2]], [[Backup and Recovery]] |
+| Applications | [[Home Assistant]] | Application manifests in the repository |
 
-[Source Repository](https://github.com/RovxBot/homelab-infra) | [System Status](https://rovxbot.github.io/homelab-uptime/) | [Issues](https://github.com/RovxBot/homelab-infra/issues)
+## At a glance
 
----
+| Capability | Current design |
+| --- | --- |
+| Cluster | Eight Talos nodes; three control-plane nodes and five workers |
+| Networking | Cilium Geneve CNI, with kube-proxy retained |
+| Persistent storage | Longhorn distributed volumes, generally three replicas |
+| GitOps | GitHub `main` to Flux; reviewed changes and reconciliation |
+| Identity | Microsoft Entra OIDC for normal Kubernetes administration |
+| Secrets | SOPS-encrypted YAML with age recipients |
+| Observability | Gatus, external Upptime, Metrics Server, events and live logs |
+| Off-site backups | Longhorn and Restic repositories in Backblaze B2 |
 
-## Infrastructure Overview
+## How changes reach the cluster
 
-| Component | Technology |
-| :--- | :--- |
-| **Cluster** | 8-node Talos Linux Kubernetes |
-| **Networking** | Cilium (Geneve), kube-proxy |
-| **Persistent Storage** | Longhorn (3-replica default) |
-| **Backups** | Backblaze B2 |
-| **Identity** | Microsoft Entra ID, OIDC |
-| **Secrets Management** | SOPS, age |
-| **External Access** | Cloudflare Tunnel, WireGuard |
-| **Cloud Infrastructure** | Oracle Cloud Infrastructure |
-| Security | PSA, Kyverno admission policies, Kubescape posture and vulnerability assessments, scoped runtime canary |
-| Monitoring | Gatus service health and assessment freshness, GitHub incident automation, Upptime external status |
-| GitOps | Flux with reviewed namespace onboarding, dependency ordering and protected resource lifecycle |
-| Automation | GitHub Actions, self-hosted Gitea runners and grouped Renovate maintenance |
+```mermaid
+flowchart LR
+    Author[Reviewed pull request] --> Main[GitHub main]
+    Main --> Flux[Flux reconciliation]
+    Flux --> K8s[Infrastructure and apps]
+    K8s --> Health[Gatus and diagnostics]
+    Health -.-> Review[Human investigation]
+    Review -.-> Author
+```
 
+GitHub is the source of desired state, even though the environment also hosts its own Gitea service. GitOps changes do not imply that application data or backups are stored in Git.
 
+## Operating principles
 
-## Architecture
+- **Review before reconciliation.** Higher-risk updates are isolated, and production changes use manual merges.
+- **Preserve recoverability.** Storage maintenance requires healthy replicas and verified remote recovery points.
+- **Separate duties.** Entra authenticates, Kubernetes RBAC authorises, Kyverno/PSA prevent unsafe workloads, and Kubescape assesses posture and vulnerabilities.
+- **Keep exposure intentional.** Cloudflare Tunnel and the OCI WireGuard edge serve different purposes; private node ports are not public WAN routes.
+- **Do not overstate network isolation.** Cilium `policyEnforcementMode: never` is intentional. Existing NetworkPolicy resources do not enforce traffic restrictions.
+- **Use evidence, not assumptions.** Scanner readiness, a green reconciliation, and an application-level recovery test answer different questions.
 
-The homelab follows a GitOps-first approach. Infrastructure changes are reviewed and committed before being reconciled into the cluster.
+## Where to find the source
 
-**GitHub (main) → Flux CD → Kubernetes → Applications**
+- [Infrastructure repository](https://github.com/RovxBot/homelab-infra) — GitOps manifests, automation and current configuration.
+- [Cluster entry point](https://github.com/RovxBot/homelab-infra/tree/main/clusters/home) — Flux reconciliation graph.
+- [Architecture decisions](https://github.com/RovxBot/homelab-infra/tree/main/docs/decisions) — accepted constraints and trade-offs.
+- [Operations and evidence](https://github.com/RovxBot/homelab-infra/tree/main/docs) — dated qualification records and specialised implementation runbooks.
 
-The platform is organised around four core principles:
-
-- **Declarative:** Infrastructure and application configuration is stored in Git.
-- **Automated:** Flux handles deployment and reconciliation, while Renovate manages dependency updates.
-- **Recoverable:** Persistent data and recovery assets are backed up independently.
-- **Secure:** Identity-based access, encrypted secrets, and workload security controls protect the platform.
-
-## Hosted Services
-
-The cluster hosts a mixture of infrastructure services, personal applications, and development environments.
-
-| Category | Examples |
-| :--- | :--- |
-| **Development** | Gitea, self-hosted Actions runners |
-| **Media** | Immich, Jellyfin, Sonarr, Radarr |
-| **Home Automation** | Home Assistant, BirdNET-Go |
-| **Security** | Vaultwarden |
-| **Productivity** | Invoice Ninja, Stirling PDF, Memos |
-| **Gaming** | AzerothCore (World of Warcraft) |
-| **Other** | OpenBrew, Koito, Homepage |
-
-See [[Applications Overview]] for application architecture, configuration, and operational documentation.
-
----
-
-## Documentation
-
-Documentation is organised by infrastructure component and operational responsibility.
-
-| Section | Description |
-| :--- | :--- |
-| [[Cluster Architecture]] | Platform overview, hardware, Talos, and Kubernetes |
-| [[Network Architecture]] | Cluster networking, external connectivity, and routing |
-| [[Identity and Access]] | Authentication, authorisation, and security controls |
-| [[Longhorn]] | Persistent storage, replication, and backups |
-| [[CI and GitHub Actions]] | Deployment workflows, automation, and maintenance |
-| [[Applications Overview]] | Hosted applications and their configurations |
-| [[Troubleshooting Guide]] | Diagnostics, common issues, and recovery procedures |
-
-Use the wiki sidebar to navigate the complete documentation.
-
----
-
-## Repository
-
-The [homelab-infra](https://github.com/RovxBot/homelab-infra) repository contains the declarative configuration used to operate the cluster.
-
-| Directory | Purpose |
-| :--- | :--- |
-| `clusters/` | Flux reconciliation and cluster entrypoints |
-| `infra/` | Core infrastructure and platform components |
-| `apps/` | Application deployments and configuration |
-| `secrets/` | SOPS-encrypted Kubernetes secrets |
-| `terraform/` | Oracle Cloud infrastructure |
-| `scripts/` | Automation, validation, and operational tooling |
-
-**Configuration is maintained in Git. Operational documentation is maintained in this wiki.**
-
+The wiki is the maintained human-facing guide. Specific source files and dated evidence remain in the repositories; they should be linked, not copied into multiple wiki pages.

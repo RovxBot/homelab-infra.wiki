@@ -1,302 +1,76 @@
-
 # Microsoft Entra ID
 
 [Home](Home) / [Identity and Access](Identity-and-Access) / **Microsoft Entra ID**
 
-## Overview
+Microsoft Entra ID is the current OpenID Connect identity provider for normal Kubernetes administration and compatible self-hosted applications. Its application registrations, assignments and MFA/Conditional Access policies are distinct from Kubernetes RBAC and each application's own permission model.
 
-Microsoft Entra ID provides centralised identity management and authentication for `cooked-k8s`.
+## Integrations
 
-Entra integrates with Kubernetes, self-hosted applications and Cloudflare Access through OpenID Connect and OAuth 2.0.
+| Integration | Authentication |
+| --- | --- |
+| Kubernetes | Public OIDC client with `kubectl-oidc_login` |
+| Gitea | Native OIDC with application and repository permissions |
+| Vaultwarden | Native OIDC; encryption still uses vault credentials |
+| Stirling PDF | Native OIDC and application roles |
+| OpenBrew | OAuth2 Proxy and explicit identity mapping |
+| Kubernetes Diagnostics MCP | Dedicated OAuth client, scoped to diagnostics |
+| Cloudflare Access | Federated identity for selected routes |
 
-| Property | Configuration |
-| :--- | :--- |
-| Identity Provider | Microsoft Entra ID |
-| Licence | Entra ID P1 through Microsoft 365 E3 |
-| Application Model | Single tenant |
-| Authentication | OpenID Connect / OAuth 2.0 |
-| Access Management | Application roles and security groups |
-| Multifactor Authentication | Entra MFA |
-| Access Policies | Conditional Access |
+Other integrations must be evaluated against their native client support. Entra is a replaceable identity dependency, not part of the Talos machine trust model.
 
-Entra is used for identity services only. The cluster does not depend on Azure Arc, Azure Kubernetes Service or other Azure consumption resources.
+## Kubernetes OIDC
 
-## Architecture
+The `Homelab Kubernetes OIDC` registration uses an interactive public-client authorisation flow. It does **not** require a client secret. The Kubernetes API validates its tenant-specific issuer, application audience and token claims.
 
-```mermaid
-flowchart TD
-    User[User Identity] --> Entra[Microsoft Entra ID]
+| Property | Design |
+| --- | --- |
+| Client type | Public client |
+| Local redirect | `http://localhost:8000` |
+| CLI plugin | `kubectl-oidc_login` |
+| Username claim | `oid` (stable object ID) |
+| Group claim | `roles` |
+| Username/group prefix | `entra:` |
 
-    subgraph Identity["Identity Controls"]
-        Entra --> CA[Conditional Access and MFA]
-        CA --> Assignment[Application Assignment]
-    end
-
-    Assignment --> Kubernetes[Kubernetes OIDC]
-    Assignment --> Native[Native Application SSO]
-    Assignment --> Proxy[OAuth2 Proxy]
-    Assignment --> Cloudflare[Cloudflare Access]
-    Assignment --> MCP[Kubernetes Diagnostics MCP]
-
-    Kubernetes --> RBAC[Kubernetes RBAC]
-    Native --> Permissions[Application Permissions]
-    Proxy --> Permissions
-    Cloudflare --> Protected[Protected Web Applications]
-    MCP --> Diagnostics[Read-only Diagnostics]
-```
-
-Each integration maintains its own application identity and authorisation boundary.
-
-## Configuration
-
-### Application Registrations
-
-Application registrations define how services integrate with Entra.
-
-Enterprise applications control user assignments and access to those integrations.
-
-| Integration | Authentication Model |
-| :--- | :--- |
-| Kubernetes | Public OIDC client |
-| Gitea | Native OIDC |
-| Vaultwarden | Native OIDC |
-| Stirling PDF | Native OIDC |
-| OpenBrew | OAuth2 Proxy and application adapter |
-| Cloudflare Access | Federated identity provider |
-| Kubernetes Diagnostics MCP | Dedicated OAuth integration |
-
-Application-specific credentials and redirect URIs must remain separate.
-
-> [!IMPORTANT]
-> Access to one enterprise application must not automatically grant access to another. Use explicit assignments and minimum required permissions.
-
-### Kubernetes OIDC
-
-The Kubernetes API uses the single-tenant `Homelab Kubernetes OIDC` application.
-
-| Property | Configuration |
-| :--- | :--- |
-| Client Type | Public client |
-| Authentication Flow | Browser-based authorisation code |
-| Redirect URI | `http://localhost:8000` |
-| Client Secret | Not required |
-| Local Client | `kubectl-oidc_login` |
-| Username Claim | `oid` |
-| Group Claim | `roles` |
-| Username Prefix | `entra:` |
-| Group Prefix | `entra:` |
-| Required Tenant Claim | `tid` |
-
-Kubernetes validates tokens against the tenant-specific Entra issuer and configured application audience.
-
-The stable Entra object ID is used as the Kubernetes username instead of a potentially changing email address.
-
-### Application Role Mapping
-
-| Entra Application Role | Kubernetes Group |
-| :--- | :--- |
-| `homelab.admin` | `entra:homelab.admin` |
-| `homelab.operator` | `entra:homelab.operator` |
-| `homelab.viewer` | `entra:homelab.viewer` |
-
-The `Homelab-Operators` security group is assigned the administrator role.
+Application roles map to Kubernetes groups `entra:homelab.admin`, `entra:homelab.operator` and `entra:homelab.viewer`. The human group-to-role assignment is maintained in Entra; the resulting group-to-ClusterRole binding is maintained in Kubernetes.
 
 > [!WARNING]
-> Despite its name, membership of `Homelab-Operators` grants Kubernetes cluster administrator access. Lower-privilege users must receive the appropriate operator or viewer application role instead.
+> The existing `Homelab-Operators` Entra group has historically been assigned the administrator application role. Verify the *actual assigned role* instead of inferring privilege from the group name.
 
-See [[Kubernetes RBAC]] for effective permissions.
+See [[Kubernetes RBAC]] for the authoritative permissions matrix.
 
-### Talos Integration
+## Application onboarding
 
-The Kubernetes API server's OIDC configuration is managed through a machine configuration patch in the private `TalosConfigs` repository.
+1. Create a dedicated single-tenant application registration.
+2. Configure the supported OIDC/OAuth flow and exact callback URI.
+3. Limit requested scopes and claims to what the app actually needs.
+4. Enable explicit enterprise application assignment where supported.
+5. Map Entra identities to application roles and test both allow and deny cases.
+6. Encrypt confidential-client credentials with SOPS and deploy through reviewed GitOps.
 
-The patch configures:
+For public clients, do not add a secret as a workaround for a failed browser login. For confidential applications, use separate credentials, correct callback routing and protected Secrets.
 
-- Tenant-specific OIDC issuer.
-- Application client ID.
-- Username and group claims.
-- Identity prefixes.
-- Required tenant identity.
+## MFA, Conditional Access and session boundaries
 
-Talos API authentication remains certificate-based and is independent of Entra.
+MFA and Conditional Access are configured in the Entra tenant, not guaranteed by the presence of an OIDC client. Validate the relevant policy assignment, supported client types and emergency-access exclusions in the tenant before claiming universal enforcement.
 
-Changes to API server authentication require controlled updates to the control-plane nodes.
+Removing a user assignment usually blocks future authorised sessions but may not revoke existing app sessions, API keys or previously issued tokens. Review application-local revocation during offboarding.
 
-See [[Talos Linux]].
+## Credential rotation
 
-### Application Authentication
+For an application using a client secret, create the replacement first, update the encrypted configuration, reconcile, verify a new login, then retire the old credential. Keep expiry and application ownership in a private operational inventory. The public wiki does not list tenant IDs, object IDs or private key values.
 
-Where supported, applications use native OIDC authentication rather than an external proxy login.
-
-| Application | Authorisation Model |
-| :--- | :--- |
-| Gitea | Entra application roles and native repository permissions |
-| Vaultwarden | Linked identity and existing encrypted vault account |
-| Stirling PDF | Assigned Entra group and native application roles |
-| OpenBrew | Assigned application role and explicit proxy identity mapping |
-| Kubernetes Diagnostics MCP | Assigned user, application role and delegated scope |
-
-Gitea uses `Gitea.Admin` and `Gitea.User` application roles.
-
-Stirling PDF maintains native application roles independently of Entra group membership.
-
-OpenBrew uses the `OpenBrew.User` role with an exact identity allowlist.
-
-Kubernetes Diagnostics MCP requires `Diagnostics.Reader` and the delegated `diagnostics.read` scope.
-
-### OAuth Redirect URIs
-
-Each application uses a dedicated callback endpoint.
-
-| Application | Redirect URI |
-| :--- | :--- |
-| Kubernetes | `http://localhost:8000` |
-| Gitea | `https://git.cooked.beer/user/oauth2/entra/callback` |
-| Vaultwarden | `https://vault.cooked.beer/identity/connect/oidc-signin` |
-| Stirling PDF | `https://stirling.cooked.beer/login/oauth2/code/entra` |
-| OpenBrew | `https://openbrew.cooked.beer/oauth2/callback` |
-| Kubernetes Diagnostics MCP | `https://git.cooked.beer/kubernetes/auth/callback` |
-
-Cloudflare Access maintains its own identity provider callback configuration.
-
-> [!IMPORTANT]
-> Redirect URIs must match the application's expected callback exactly. Do not introduce wildcard callbacks or disable token validation to resolve authentication failures.
-
-### Conditional Access and MFA
-
-Conditional Access provides policy-based authentication controls for Entra-integrated services.
-
-Policies should be reviewed against:
-
-- Application sensitivity.
-- Assigned users and administrative roles.
-- MFA requirements.
-- Session lifetime and sign-in frequency.
-- Client compatibility.
-- Emergency identity recovery.
-
-New policies should be evaluated in report-only mode before enforcement where supported.
-
-Maintain a documented emergency-access strategy to prevent accidental tenant lockout.
-
-### Credential Management
-
-Public clients and confidential clients have different credential requirements.
-
-| Client Type | Credential Requirements |
-| :--- | :--- |
-| Kubernetes OIDC | Client ID and issuer; no client secret |
-| Confidential Web Applications | Dedicated client credentials |
-| OAuth Proxies | Dedicated credentials and protected session state |
-
-Application client secrets are stored in SOPS-encrypted Kubernetes Secrets where applicable.
-
-> [!CAUTION]
-> Never create a client secret for the Kubernetes public OIDC client. Never store plaintext confidential-client secrets, access tokens or refresh tokens in Git.
-
-See [[SOPS and Secrets]].
-
-## Operations
-
-### Kubernetes Authentication
-
-Install the `int128/kubelogin` plugin as `kubectl-oidc_login`.
-
-Use the Entra-authenticated kubeconfig:
+## Check Kubernetes login
 
 ```bash
+# Select the locally protected Entra kubeconfig.
 export KUBECONFIG="$HOME/.config/talos/cooked-k8s/kubeconfig-entra"
-
 kubectl auth whoami
-kubectl get nodes
+kubectl auth can-i --list
 ```
 
-When authentication is required, the plugin opens the browser-based Entra sign-in flow.
+HTTP 401 generally points toward authentication or token validation; HTTP 403 points toward authorisation. Check application assignments, issuer/audience claims and RBAC separately rather than broadening roles to hide login errors.
 
-Locally cached tokens must remain protected and outside version control.
+## Related pages
 
-### Application Onboarding
-
-1. Create a dedicated, single-tenant application registration.
-2. Configure the required authentication flow and exact redirect URI.
-3. Configure only necessary delegated permissions and claims.
-4. Require enterprise application assignment where supported.
-5. Assign the intended users or security groups.
-6. Store required client credentials through SOPS.
-7. Deploy the application configuration through Flux.
-8. Test successful authentication, authorisation and unauthorised-user denial.
-
-Application-specific account linking and provisioning requirements must also be validated.
-
-### Client Secret Rotation
-
-For integrations requiring a client secret:
-
-1. Create a replacement credential in Entra.
-2. Update the corresponding SOPS-encrypted configuration.
-3. Merge the reviewed configuration change.
-4. Allow Flux to reconcile and restart the application where required.
-5. Test a fresh authentication session.
-6. Revoke the previous credential after successful validation.
-
-Maintain a private inventory of application credentials and expiry dates.
-
-Begin rotation at least 30 days before expiry.
-
-### Access Revocation
-
-Removing an enterprise application assignment prevents future authorised sign-ins but does not necessarily invalidate existing sessions.
-
-Depending on the application, revocation may also require:
-
-- Disabling the native application account.
-- Revoking API keys and OAuth grants.
-- Invalidating application sessions.
-- Rotating session-signing material.
-
-### Recovery Access
-
-Independent certificate-based Kubernetes and Talos credentials remain available if Entra authentication fails.
-
-Applications with dedicated recovery accounts, such as Gitea, retain those accounts separately from federated identities.
-
-See [[Disaster Recovery]].
-
-## Troubleshooting
-
-| Symptom | Investigation |
-| :--- | :--- |
-| User assignment required | Enterprise application membership and roles |
-| MFA or sign-in failure | Entra sign-in logs and Conditional Access |
-| Redirect URI mismatch | Application callback configuration |
-| Invalid client secret | Credential expiry or incorrect deployed value |
-| Invalid token audience | Client ID and resource audience |
-| Kubernetes HTTP 401 | Issuer, token validity or OIDC configuration |
-| Kubernetes HTTP 403 | Application roles and Kubernetes RBAC |
-| Application permissions incorrect | Native roles or account mapping |
-| Existing session remains active | Application session and token revocation |
-
-Use Entra sign-in logs to identify authentication failures before modifying Kubernetes or application permissions.
-
----
-
-## Related Documentation
-
-- [[Identity and Access]]
-- [[Kubernetes RBAC]]
-- [[Talos Linux]]
-- [[Cloudflare Tunnel]]
-- [[SOPS and Secrets]]
-- [[Gitea]]
-- [[Kubernetes Diagnostics]]
-- [[Disaster Recovery]]
-
-## Configuration Sources
-
-| Resource | Source |
-| :--- | :--- |
-| Kubernetes RBAC | [entra-oidc-rbac.yaml](https://github.com/RovxBot/homelab-infra/blob/main/infra/access/entra-oidc-rbac.yaml) |
-| Talos OIDC Configuration | Private TalosConfigs repository |
-| Application Configuration | [apps](https://github.com/RovxBot/homelab-infra/tree/main/apps) |
-| Encrypted Credentials | [secrets](https://github.com/RovxBot/homelab-infra/tree/main/secrets) |
-| Identity Administration | [Microsoft Entra Admin Centre](https://entra.microsoft.com/) |
+- [[Identity and Access]] · [[Kubernetes RBAC]] · [[SOPS and Secrets]]
+- [Kubernetes Entra RBAC manifest](https://github.com/RovxBot/homelab-infra/blob/main/infra/access/entra-oidc-rbac.yaml).

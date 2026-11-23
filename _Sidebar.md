@@ -1,5 +1,4 @@
-### Home
-- [[Home]]
+**[Home](Home)**
 
 ### Platform
 - [[Cluster Architecture]]
@@ -8,42 +7,29 @@
 - [[Kubernetes]]
 - [[Flux GitOps]]
 
-### Networking
+### Network and edge
 - [[Network Architecture]]
 - [[Cilium]]
 - [[Cloudflare Tunnel]]
 - [[WireGuard]]
 - [[Oracle Cloud Infrastructure]]
 
-### Identity & Security
+### Identity and security
 - [[Identity and Access]]
 - [[Microsoft Entra ID]]
 - [[Kubernetes RBAC]]
 - [[SOPS and Secrets]]
-- [[Kyverno]]
 - [[Kubescape]]
 
-### Storage & Backups
+### Storage and recovery
 - [[Longhorn]]
 - [[Backblaze B2]]
 - [[Backup and Recovery]]
 
-### Operations
-- [[CI and GitHub Actions]]
+### Operations and applications
 - [[Renovate]]
-- [[Monitoring and Alerts]]
-- [[Kubernetes Diagnostics]]
-- [[Cluster Maintenance]]
-
-### Applications
-- [[Applications Overview]]
-- [[Gitea]]
-- [[Immich]]
 - [[Home Assistant]]
-- [[Media Stack]]
-- [[AzerothCore]]
-- [[Other Applications]]
 
-### Troubleshooting
-- [[Troubleshooting Guide]]
-- [[Disaster Recovery]]
+---
+
+[GitOps repository](https://github.com/RovxBot/homelab-infra) · [Issues](https://github.com/RovxBot/homelab-infra/issues)

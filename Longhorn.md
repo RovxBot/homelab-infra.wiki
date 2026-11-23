@@ -1,426 +1,105 @@
-
 # Longhorn
 
 [Home](Home) / **Longhorn**
 
-## Overview
+Longhorn supplies replicated block storage for Kubernetes persistent volumes. Every Talos node participates in storage, including control-plane machines; the usual volume has three replicas on distinct eligible nodes. Backblaze B2 backups provide an off-site recovery mechanism separate from replica availability.
 
-Longhorn provides distributed persistent block storage for the `cooked-k8s` Kubernetes cluster.
-
-Storage is distributed across all eight physical nodes, including the control-plane nodes. Volume replication protects against individual disk and node failures, while remote backups provide an independent recovery mechanism.
-
-| Property | Configuration |
-| :--- | :--- |
+| Property | Current design |
+| --- | --- |
 | Namespace | `longhorn-system` |
-| Deployment | Flux HelmRelease |
-| Storage Nodes | 8 |
-| Configured Storage Locations | 12 |
-| Default Replicas | 3 |
-| Data Engine | V1 |
-| Default Filesystem | ext4 |
-| Storage Provisioning | CSI |
-| Remote Backup Provider | Backblaze B2 |
+| Release | Longhorn 1.13.0 |
+| Data engine | V1 |
+| Default replicas | 3 |
+| Storage paths | `/var/lib/longhorn/` and selected `/var/lib/longhorn/extra` |
+| Remote backup | Backblaze B2 |
 
 ## Architecture
 
-~~~mermaid
+```mermaid
 flowchart TD
-    App[Application Pod]
-    PVC[PersistentVolumeClaim]
-    PV[PersistentVolume]
-    CSI[Longhorn CSI Driver]
-    Engine[Longhorn Volume Engine]
-
-    App --> PVC
-    PVC --> PV
-    PV --> CSI
-    CSI --> Engine
-
-    subgraph Storage["Distributed Storage"]
-        R1[Replica - Node A]
-        R2[Replica - Node B]
-        R3[Replica - Node C]
-    end
-
-    Engine --> R1
-    Engine --> R2
-    Engine --> R3
-
-    Engine --> Snapshot[Local Snapshot]
-    Snapshot --> Backup[Longhorn Backup]
+    App[Application Pod] --> PVC[PersistentVolumeClaim]
+    PVC --> CSI[Longhorn CSI volume]
+    CSI --> A[Replica on node A]
+    CSI --> B[Replica on node B]
+    CSI --> C[Replica on node C]
+    CSI --> Backup[Longhorn remote backup]
     Backup --> B2[Backblaze B2]
-~~~
+```
 
-Longhorn synchronously replicates volume writes across the available healthy replicas.
+Longhorn supports ReadWriteOnce volumes and ReadWriteMany through managed share-manager NFS exports. These exports are different from applications that directly mount an external NFS server.
 
-Applications consume persistent storage through standard Kubernetes PersistentVolumeClaims rather than interacting directly with individual storage disks.
+## Storage classes
 
-> [!IMPORTANT]
-> Replication protects against infrastructure failures but does not replace backups. Application deletion, corruption and unwanted data changes can affect every replica.
+| Class | Intended use | Reclaim policy |
+| --- | --- | --- |
+| `longhorn` | General application storage | Delete |
+| `longhorn-gitea-retain` | Protected Gitea storage | Retain |
 
-## Configuration
+The `Retain` policy prevents automatic PV deletion on claim removal; it does not replace application backup or recovery testing. Verify the actual StorageClass and reclaim policy before any PVC changes.
 
-### Storage Classes
+## Scheduling and capacity
 
-| Storage Class | Provisioner | Replicas | Reclaim Policy |
-| :--- | :--- | :---: | :--- |
-| `longhorn` | Longhorn CSI | 3 | Delete |
-| `longhorn-gitea-retain` | Longhorn CSI | 3 | Retain |
+- Storage minimal available percentage: **25%**.
+- Storage over-provisioning: **100%**.
+- Concurrent replica rebuilds per node: **one**.
+- Replica auto-balance: **least-effort**.
+- New volumes with insufficient replicas: **refused rather than deliberately created degraded**.
+- Control-plane taints are tolerated by Longhorn system components.
 
-The `longhorn` StorageClass is the default class for general application storage.
+A node having spare raw disk capacity does not prove that three eligible replicas can be placed. Account for reserve, existing data, replica affinity, snapshots and physical failure domains.
 
-The dedicated Gitea StorageClass preserves underlying persistent volumes when their claims are deleted.
+## Networking and workload dependencies
 
-Selected applications also use separate NFS storage, which is not managed by Longhorn.
+V1 engine attachment depends on host-originated iSCSI. Longhorn's chart keeps `networkPolicies.restrictInternalTraffic: false` to preserve the existing Talos/Cilium compatibility path. It does not turn on Cilium policy enforcement.
 
-### Default Volume Settings
+Kubescape's image database and assessment evidence also use replicated Longhorn storage. Scanner/database updates have additional per-disk and filesystem headroom checks beyond normal PVC readiness.
 
-| Setting | Configuration |
-| :--- | :--- |
-| Replica Count | 3 |
-| Filesystem | ext4 |
-| Data Engine | V1 |
-| Data Locality | Disabled |
-| Volume Binding | Immediate |
-| Reclaim Policy | Delete |
-| Revision Counter | Disabled |
-| Backup Target | `default` |
+## Backup and retention
 
-> [!CAUTION]
-> Deleting a PersistentVolumeClaim using the default Longhorn StorageClass can result in deletion of the underlying volume. Confirm the reclaim policy and recovery requirements before removing application storage.
+The weekly system backup uses `volume-backup-policy: always`; the guarded retention process preserves the latest completed remote volume recovery point and one successful system archive, including protected last copies for retired volumes.
 
-### Volume Access Modes
+Local snapshots retain short-term recovery points. Shared remote backup blocks are deleted only through Longhorn's native backup controllers, not direct object-store deletion. [[Backup and Recovery]] owns the schedules and recovery validation criteria.
 
-Longhorn supports both single-node and shared volume access.
+> [!WARNING]
+> Replicas are not backups. Before an engine upgrade, snapshot compaction, node drain or disk replacement, verify three healthy copies where required and a fresh, usable off-cluster backup. Never force-delete replica files, PVCs or finalizers as routine maintenance.
 
-| Access Mode | Implementation |
-| :--- | :--- |
-| ReadWriteOnce (RWO) | V1 block storage attached to a node through iSCSI |
-| ReadWriteMany (RWX) | Longhorn-managed NFS export through a share-manager |
+## Check health
 
-RWX volumes are used where multiple application pods require shared filesystem access.
-
-These exports remain backed by replicated Longhorn volumes and are separate from externally provisioned NFS storage.
-
-### Disk Layout
-
-All eight Kubernetes nodes participate in Longhorn storage.
-
-Default storage location:
-
-`/var/lib/longhorn/`
-
-Additional storage location, where configured:
-
-`/var/lib/longhorn/extra`
-
-Individual disk paths, scheduling settings and reserved capacity are managed declaratively in `infra/longhorn-node-disks`.
-
-See [[Hardware and Nodes]] for the node inventory.
-
-### Capacity and Scheduling
-
-| Setting | Configuration |
-| :--- | :--- |
-| Minimum Available Storage | 25% |
-| Storage Over-Provisioning | 100% |
-| Concurrent Replica Rebuilds per Node | 1 |
-| Replica Auto-Balance | Least Effort |
-| Degraded Volume Creation | Disabled |
-| Recurring Job Maximum Retention | 10 |
-
-The storage configuration prioritises predictable capacity usage and conservative replica rebuilding.
-
-New volumes must be able to schedule their requested replicas before normal provisioning can proceed.
-
-Least-effort balancing reduces unnecessary replica movement while improving distribution where appropriate.
-
-> [!NOTE]
-> The configured capacity of a Longhorn disk is not equivalent to its usable scheduling capacity. Reserved space, existing data, snapshots and minimum free-space thresholds also affect scheduling.
-
-### Control-Plane Storage
-
-Control-plane nodes remain part of the distributed storage system.
-
-Longhorn components tolerate the Kubernetes control-plane `NoSchedule` taint so storage services can continue operating on every disk-bearing node.
-
-Storage services use the `longhorn-critical` priority class where configured.
-
-### Networking
-
-Longhorn operates over the Cilium network using the V1 data engine.
-
-Host-originated iSCSI connectivity must remain available for volume attachment and detachment.
-
-The Helm configuration deliberately retains:
-
-~~~yaml
-networkPolicies:
-  restrictInternalTraffic: false
-~~~
-
-This avoids the internal networking restrictions introduced by newer Longhorn charts from interfering with the Talos host iSCSI initiator.
-
-Any future changes to Longhorn networking restrictions require dedicated attachment, detachment and RWX recovery testing.
-
-See [[Cilium]].
-
-### Security Assessment Storage
-
-Kubescape uses Longhorn-backed persistent storage for vulnerability databases and assessment results.
-
-Assessment execution and database replacement use additional capacity safeguards, including:
-
-- Healthy configured volume replicas.
-- Available filesystem space on database and report volumes.
-- Sufficient free space on each physical replica disk.
-- Additional headroom for database replacement and retained evidence.
-
-A healthy scanner Deployment does not establish sufficient capacity for a database update or an additional workload cohort.
-
-See [[Kubescape]].
-
-## Snapshots and Backups
-
-Longhorn maintains separate local and remote recovery mechanisms.
-
-| Mechanism | Purpose |
-| :--- | :--- |
-| Replicas | Infrastructure failure protection |
-| Local Snapshots | Short-term volume recovery |
-| Remote Volume Backups | Off-cluster data recovery |
-| System Backups | Longhorn configuration and associated volume backups |
-| CSI Snapshots | Kubernetes-native snapshot integration |
-
-### Retention Design
-
-The approved retention policy is:
-
-| Recovery Point | Retention |
-| :--- | :--- |
-| Local Volume Snapshots | Two recent recovery points |
-| Remote Volume Backups | Newest completed backup per volume |
-| System Backup | Newest successful archive |
-| Retired Volume Backups | Latest recovery point until explicitly approved for removal |
-
-Local snapshot cleanup uses guarded maintenance procedures rather than an unrestricted global snapshot deletion job.
-
-Remote backup retention is managed through Longhorn's native backup controllers.
-
-> [!IMPORTANT]
-> This is a latest-recovery-point design, not a long-term version history. Older recovery points are deliberately retired after the required safety checks.
-
-See [[Backup and Recovery]] for backup schedules, retention procedures and restore validation.
-
-### Backblaze B2
-
-The default Longhorn backup target uses Backblaze B2 through its S3-compatible API.
-
-Periodic backup inventory polling is disabled. Native backup operations request their own synchronisation.
-
-See [[Backblaze B2]] for object lifecycle rules, remote storage configuration and cost management.
-
-### CSI Snapshot Integration
-
-Kubernetes snapshot support is provided through a dedicated snapshot controller.
-
-| Property | Configuration |
-| :--- | :--- |
-| Controller Namespace | `kube-system` |
-| Controller Replicas | 2 |
-| Snapshot API | `snapshot.storage.k8s.io/v1` |
-| Group Snapshots | Disabled |
-| Snapshot CRD Pruning | Disabled |
-
-The snapshot controller provides the Kubernetes API infrastructure required for CSI snapshots. Installing it does not automatically create snapshots or backups.
-
-## GitOps Management
-
-Longhorn is deployed through Flux using two configuration areas.
-
-| Configuration | Responsibility |
-| :--- | :--- |
-| `infra/longhorn` | HelmRelease, settings, backup target and recurring jobs |
-| `infra/longhorn-node-disks` | Per-node disk configuration and reserved capacity |
-| `infra/snapshot-controller` | Kubernetes CSI snapshot API |
-
-The disk configuration has its own Flux Kustomization, which depends on the core infrastructure reconciliation.
-
-### Availability Protection
-
-| Setting | Configuration |
-| :--- | :--- |
-| Manager Rollout | One unavailable manager at a time |
-| Longhorn UI Replicas | 2 |
-| Snapshot Controller Replicas | 2 |
-| Pre-upgrade Checker | Enabled |
-| Upgrade Version Check | Enabled |
-| Automatic Helm Upgrade Remediation | Disabled |
-
-Longhorn upgrades use deliberate forward recovery rather than automatic Helm rollback.
-
-See [[Flux GitOps]].
-
-## Operations
-
-### Longhorn Dashboard
-
-The Longhorn UI is available through TCP NodePort `30080` on the trusted network.
-
-It provides visibility into:
-
-- Volumes and replica health.
-- Storage nodes and disks.
-- Snapshots and backups.
-- Volume attachment state.
-- Storage capacity and scheduling.
-
-The dashboard must remain restricted to trusted administrative access.
-
-See [[Network Architecture]].
-
-### Cluster Storage Health
-
-~~~bash
+```bash
 kubectl -n longhorn-system get pods
-
-kubectl -n longhorn-system get daemonset \
-  longhorn-manager longhorn-csi-plugin
-
-kubectl -n longhorn-system get volumes.longhorn.io
-
 kubectl -n longhorn-system get nodes.longhorn.io
-
+kubectl -n longhorn-system get volumes.longhorn.io
 kubectl get pvc -A
-
-kubectl get pv
-~~~
-
-### Backup Status
-
-~~~bash
-kubectl -n longhorn-system get backuptargets.longhorn.io
-
 kubectl -n longhorn-system get systembackups.longhorn.io
+```
 
-kubectl -n longhorn-system get backups.longhorn.io
+Check both robustness and attachment state. A detached volume can report different health data from an attached volume; do not assume every non-`healthy` field means the same failure.
 
-kubectl -n longhorn-system get recurringjobs.longhorn.io
-~~~
+### Maintenance tools
 
-### Maintenance Health Gate
+Reviewed repository tools supply dry-run-oriented, guarded paths for engine upgrades, snapshot pruning and share-manager refreshes:
 
-Before storage maintenance, run the cluster-wide validation script from the repository root.
-
-~~~bash
-./scripts/cilium-primary-health.sh
-~~~
-
-For maintenance involving a particular node:
-
-~~~bash
-./scripts/cilium-primary-health.sh --node metal4
-~~~
-
-The node-specific check also reports Longhorn replica and attachment load.
-
-### Maintenance Principles
-
-Longhorn maintenance must preserve existing data, volume identities and healthy replica copies.
-
-1. Verify cluster and Longhorn health.
-2. Confirm required replicas exist on distinct nodes.
-3. Confirm that backup recovery points are current and verified.
-4. Check available disk capacity and maintenance headroom.
-5. Perform one reviewed storage operation at a time.
-6. Verify health and application connectivity before continuing.
-
-For engine upgrades and snapshot maintenance, the guarded procedures require completed remote backups whose source snapshots were captured within the previous 24 hours.
-
-> [!CAUTION]
-> Never manually delete Longhorn replica files, forcibly detach active volumes, or remove storage finalizers without proving the affected resource is safe to retire.
-
-### Engine Upgrades
-
-Longhorn manager upgrades and existing volume engine upgrades are separate operations.
-
-Follow the supported minor-version upgrade sequence and complete existing volume engine upgrades before advancing to another manager minor version.
-
-The repository provides a guarded engine upgrade helper:
-
-~~~bash
+```bash
 python3 scripts/longhorn-upgrade-engines.py --help
-~~~
-
-The helper defaults to dry-run validation and processes one volume at a time.
-
-Verify manager availability, replica health, engine image convergence and backup freshness before applying changes.
-
-### Snapshot Maintenance
-
-Local snapshot retirement uses a guarded native maintenance helper.
-
-~~~bash
 python3 scripts/longhorn-prune-snapshots.py --help
-~~~
-
-The procedure protects required recovery points and CSI snapshot references, checks compaction headroom and waits for native snapshot purging.
-
-Do not manually remove snapshot files to reclaim disk space.
-
-### RWX Maintenance
-
-RWX volumes use dedicated share-manager pods to provide NFS access.
-
-The share-manager refresh helper supports controlled export maintenance following engine upgrades.
-
-~~~bash
 python3 scripts/longhorn-refresh-share-manager.py --help
-~~~
+```
 
-Process one export at a time and verify responsive mounts, healthy replicas and workload recovery before continuing.
+Use the corresponding [specialised runbooks](https://github.com/RovxBot/homelab-infra/tree/main/docs/runbooks) for their prerequisites and stop conditions. The main wiki page is not a substitute for a destructive-operation runbook.
 
-## Troubleshooting
+## Troubleshoot
 
-| Symptom | Investigation |
-| :--- | :--- |
-| PVC remains Pending | StorageClass, capacity and replica scheduling |
-| Volume degraded | Replica health and node availability |
-| Volume fails to attach | CSI, iSCSI, node state and attachment records |
-| Disk is unschedulable | Free space, reserved capacity or disk identity |
-| Disk filesystem changed | Actual filesystem and recorded disk identity |
-| Snapshot space is not reclaimed | Native snapshot purge and compaction |
-| RWX mount unavailable | Share-manager and client mount recovery |
-| Backup fails | BackupTarget, credentials and remote connectivity |
-| Engine image mismatch | Manager and volume engine upgrade state |
-| CSI snapshot errors | Snapshot API and controller availability |
+| Symptom | First check |
+| --- | --- |
+| PVC Pending | Replicas, schedulable disk space and StorageClass |
+| Volume degraded | Replica placement, affected node and disk pressure |
+| Attach failure | CSI, Talos iSCSI path and attachment status |
+| RWX mount failure | Share-manager Pod and export/mount recovery |
+| Snapshot space persists | Native purge/compaction rather than filesystem deletion |
+| Backup unavailable | BackupTarget, credentials and B2 access |
 
-Specialised recovery procedures are maintained in the repository's Longhorn runbooks.
+## Related pages
 
-Normal maintenance should use supported Longhorn operations and the reviewed repository helpers rather than direct modifications to storage files or controller-owned state.
-
----
-
-## Related Documentation
-
-- [[Hardware and Nodes]]
-- [[Kubernetes]]
-- [[Cilium]]
-- [[Flux GitOps]]
-- [[Backblaze B2]]
-- [[Backup and Recovery]]
-- [[Cluster Maintenance]]
-- [[Monitoring and Alerts]]
-- [[Disaster Recovery]]
-
-## Configuration Sources
-
-| Resource | Source |
-| :--- | :--- |
-| Longhorn Configuration | [infra/longhorn](https://github.com/RovxBot/homelab-infra/tree/main/infra/longhorn) |
-| Disk Configuration | [infra/longhorn-node-disks](https://github.com/RovxBot/homelab-infra/tree/main/infra/longhorn-node-disks) |
-| Gitea StorageClass | [apps/gitea/storage.yaml](https://github.com/RovxBot/homelab-infra/blob/main/apps/gitea/storage.yaml) |
-| CSI Snapshot Controller | [infra/snapshot-controller](https://github.com/RovxBot/homelab-infra/tree/main/infra/snapshot-controller) |
-| Maintenance Scripts | [scripts](https://github.com/RovxBot/homelab-infra/tree/main/scripts) |
-| Operational Runbooks | [docs/runbooks](https://github.com/RovxBot/homelab-infra/tree/main/docs/runbooks) |
-| Upstream Documentation | [Longhorn Documentation](https://longhorn.io/docs/) |
+- [[Hardware and Nodes]] · [[Backup and Recovery]] · [[Backblaze B2]] · [[Cilium]]
+- [Longhorn Helm configuration](https://github.com/RovxBot/homelab-infra/tree/main/infra/longhorn).
+- [Per-node disks](https://github.com/RovxBot/homelab-infra/tree/main/infra/longhorn-node-disks).

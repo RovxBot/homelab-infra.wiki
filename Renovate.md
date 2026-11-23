@@ -1,26 +1,85 @@
 # Renovate
 
-The [first-cycle evidence report](https://github.com/RovxBot/homelab-infra/blob/27eb8bbc69b21a722f36320735da5a72b1637196/docs/maintenance/renovate-2026-11-23.md) records the validated implementation head and remaining gates.
+[Home](Home) / **Renovate**
 
-The hosted Renovate App owns discovery, the Dependency Dashboard and ordinary dependency PRs. Normal patches, image digests/pins and explicitly allowlisted minors share `renovate/weekly-maintenance`, Monday 06:00–17:59 Australia/Adelaide. The App must run during that window; configuration does not schedule the App itself. Automerge remains disabled. No PR/hour/branch cap blocks security work.
+Renovate manages dependency update proposals for `homelab-infra` through the hosted GitHub App. Routine updates are consolidated into a Monday maintenance pull request; higher-risk releases require separate review or explicit Dependency Dashboard approval. Renovate never automatically merges or deploys changes.
 
-Review the complete batch and its exact passing head, then manually merge. `rebaseWhen: conflicted` avoids gratuitous bot updates; branch protection or a real conflict may still require a new head and validation. Avoid the Dashboard's rebase-all control. No branch-protection settings are changed by the proposed correction.
+## Update lifecycle
 
-## Proposed update ownership
+```mermaid
+flowchart LR
+    Registry[Upstream release] --> Renovate[Hosted Renovate App]
+    Renovate --> PR[Grouped or isolated PR]
+    PR --> CI[GitHub Actions checks]
+    CI --> Review[Human review and merge]
+    Review --> Main[GitHub main]
+    Main --> Flux[Flux reconciliation]
+```
 
-| Update | Owner and review |
+## Monday maintenance
+
+| Property | Policy |
 | --- | --- |
-| Ordinary application/helper patches, Docker digests, approved minors | One weekly maintenance PR; related Immich server/ML changes stay coordinated. |
-| Kubescape chart, scanner, operator, storage, Kubevuln, node-agent and supporting runtime/configuration | One approval-required `kubescape-release` review. Individual releases need not change every component. Existing chart, Talos, capabilities and canary gates still apply. |
-| Scanner Dockerfile/compiler/upstream runtime, patches and internal scanner image | [Explicit scanner release](Kubescape#reviewed-scanner-release). Renovate direct editing is disabled; candidate build and promotion own the tested artifact. |
-| Grype mirror, startup image, lock, rollout annotation and rendered inventory | [Verified Grype refresh](Kubescape#grype-database-refresh). Never repair one image occurrence by hand. |
-| Admission/CNI/storage, identity, Terraform, Home Assistant release lines and application majors | Independent human reviews; existing Cilium/manual and database-migration exclusions remain. |
-| Security advisories | May bypass Monday scheduling. Owned scanner/database artifacts still use their qualification workflows; urgent discovery does not qualify an artifact or canary. |
+| Time zone | `Australia/Adelaide` |
+| Creation/refresh window | Monday 06:00–18:00 |
+| Routine branch | `renovate/weekly-maintenance` |
+| Normal contents | Patches, pinned digests and selected approved minors |
+| Merge | Manual after required checks |
+| Rebases | On conflict; avoid unnecessary rebase-all |
 
-Generated Gitea Linux/backup, WotLK/MoP, registration, MCP and SQL Server images were already excluded from Renovate promotion. Their upstream Dockerfile bases remain tracked where the owning workflow rebuilds/test-publishes them. The new exclusions are limited to scanner inputs and the verified Grype artifact; ordinary digest updates stay enabled.
+The hosted app must actually run during the scheduled window; a Renovate `schedule` setting does not create an independent GitHub cron job. The weekly branch may remain open into subsequent weeks.
 
-## Following the first cycle
+## High-risk and exceptional updates
 
-After the policy PR is accepted, regenerate/rebase #2195 once so it contains only eligible maintenance. Collect #2195's scanner runtime proposal and #2196's compiler proposal into one separately approved release. The [Home Assistant compatibility PR #2200](https://github.com/RovxBot/homelab-infra/pull/2200) carries #2021's image update with its reviewed patch. Restic #2197, Prowlarr #2198 and runner Ubuntu #2109 remain independent. Do not close, merge or rewrite bot branches automatically; preserve any advisory while transferring ownership.
+| Change | Treatment |
+| --- | --- |
+| Major application release | Separate application release group and approval where required |
+| Cilium, Longhorn, Kyverno, Flux controllers | Isolated, reviewed compatibility/migration checks |
+| Identity components | Separate controlled changes |
+| Database major versions | Disabled pending explicit migration plan |
+| Terraform provider/runtime changes | Review per dependency; do not batch unrelated roots |
+| GitHub security alerts | Immediate, isolated and manually merged |
+| Home Assistant release | Compatibility-gated due to custom integrations |
 
-The pinned Renovate 44.126.1 suite exercises real matching, precedence, branch generation and Adelaide scheduling. Its 23 November fixture is a deterministic regression, not fresh registry or production acceptance evidence. Check selection finishes independently of unit tests; the required gate still fails on tests, missing selection or a required job not executed. Workflow summaries identify failing stages and retain original logs for ambiguous download/compiler errors.
+Grouped application upgrades can contain related supporting components, but grouping alone never proves that their release versions are compatible.
+
+## Scanner and database ownership
+
+Kubescape's scanner build inputs, internal scanner image and verified Grype database artifacts have their **own release and qualification workflows**. Ordinary maintenance PRs cannot silently change these security-sensitive inputs.
+
+A scanner candidate needs an explicit dispatch on a reviewed ref, verified build inputs and candidate evidence before a separate promotion decision. Discovery of a newer Go version or scanner image is not proof of successful build, compatibility or production acceptance.
+
+## CI checks and safe merging
+
+The repository runs selected tests, manifest rendering and validation, secret checks, workflow lint, policy/security gates and component-specific compatibility workflows. The CI selector is designed to avoid unrelated tests for routine patches while still failing clearly when an expected check is missing or unsuccessful.
+
+For the most predictable maintenance cycle, review and merge the current weekly head before advancing `main` with unrelated exceptional PRs. An intervening merge can require a refreshed branch and fresh mandatory checks.
+
+> [!WARNING]
+> Do not bypass compatibility gates, remove immutable evidence checks or force scanner/database upgrades into the Monday patch group merely to reduce pull-request count.
+
+## Operate
+
+1. Review the [Renovate Dependency Dashboard](https://github.com/RovxBot/homelab-infra/issues/1) and currently open PRs.
+2. Inspect the proposed dependency set, changelogs and any required manual approval.
+3. Confirm the final PR head has successful required CI checks.
+4. Merge the reviewed change and verify Flux and application recovery.
+5. Record an exceptional upgrade or failed compatibility test in its own issue or dated acceptance evidence.
+
+The [Renovate operations runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/renovate-operations.md) owns current branch-management details and high-risk exceptions. The 23 November 2026 [maintenance record](https://github.com/RovxBot/homelab-infra/blob/main/docs/maintenance/renovate-2026-11-23.md) documents why scanner artifact ownership and CI failure reporting were tightened.
+
+## Troubleshoot
+
+| Symptom | First check |
+| --- | --- |
+| No Monday PR | Hosted App execution window and eligible updates |
+| Excessive PR churn | Grouping rules, conflicts and review order |
+| Update fails CI | Original failed job, not downstream summary only |
+| Scanner proof rejected | Source/Dockerfile evidence and separate candidate process |
+| Application breaks after upgrade | Pin compatibility, workload state and reviewed rollback |
+
+## Related pages
+
+- [[Flux GitOps]] · [[Kubescape]] · [[Home Assistant]] · [[Backup and Recovery]]
+- [Renovate configuration](https://github.com/RovxBot/homelab-infra/blob/main/renovate.json).
+- [Repository CI](https://github.com/RovxBot/homelab-infra/blob/main/.github/workflows/ci.yml).

@@ -1,234 +1,64 @@
+# Cluster architecture
 
-# Cluster Architecture
+[Home](Home) / **Cluster Architecture**
 
-[Home](Home) / [Platform](Platform) / **Cluster Architecture**
+`cooked-k8s` is a bare-metal Talos Kubernetes cluster that runs application workloads and its own infrastructure services. GitHub and Flux own desired state; Kubernetes controllers handle placement and reconciliation; independent recovery material is retained outside the cluster.
 
-> [!NOTE]
-> This page describes the overall cluster design. Individual components have dedicated documentation covering their configuration, operation, and recovery.
+## Design goals
 
-## Overview
+- **Recoverable:** avoid depending on a failed in-cluster service to restore the cluster.
+- **Understandable:** keep application, platform, networking and identity responsibilities distinct.
+- **Conservative:** protect storage replicas, node capacity and critical controllers during upgrades.
+- **Auditable:** treat Git, CI and dated acceptance evidence as part of operations.
 
-**cooked-k8s** is an eight-node, bare-metal Kubernetes cluster running Talos Linux.
+## Architecture
 
-The platform uses Flux CD to manage infrastructure and application deployments through GitOps, with distributed storage and integrated networking, security, and backup services.
-
-| Property | Configuration |
-| :--- | :--- |
-| Cluster | `cooked-k8s` |
-| Platform | Bare-metal Kubernetes |
-| Operating System | Talos Linux |
-| Architecture | x86-64 |
-| Nodes | 8 |
-| Control Plane | 3 nodes, etcd quorum |
-| Container Runtime | containerd |
-| CNI | Cilium (Geneve) |
-| Storage | Longhorn |
-| Deployment | Flux CD / Kustomize |
-| Configuration Source | [homelab-infra](https://github.com/RovxBot/homelab-infra) |
-
-## Cluster Nodes
-
-All eight nodes participate in Kubernetes and are registered as Longhorn storage nodes. Individual disks may become unschedulable when capacity thresholds are reached.
-
-| Node | Logical CPUs | Memory | Additional Hardware |
-| :--- | ---: | ---: | :--- |
-| `metal0` | 4 | 8 GB | — |
-| `metal2` | 4 | 8 GB | — |
-| `metal3` | 4 | 8 GB | — |
-| `metal4` | 12 | 32 GB | NVIDIA GPU |
-| `metal5` | 4 | 8 GB | — |
-| `metal6` | 4 | 8 GB | — |
-| `metal7` | 4 | 16 GB | — |
-| `metal8` | 4 | 16 GB | — |
-| **Total** | **40** | **104 GB** | **1 GPU** |
-
-*CPU values represent Kubernetes logical CPU capacity. Memory is rounded nominal capacity; allocatable resources are lower.*
-
-> [!NOTE]
-> Nodes have different hardware capabilities. Workload scheduling and storage placement must account for available CPU, memory, disk capacity, and GPU requirements.
-
-Hardware specifications and node-specific configurations are documented in [[Hardware and Nodes]].
-
-## Logical Architecture
-
-```text
-                    GitHub
-                homelab-infra
-                       |
-                       v
-                   Flux CD
-                       |
-            +----------+----------+
-            |                     |
-            v                     v
-       Infrastructure         Applications
-            |                     |
-     +------+------+       +------+------+
-     |      |      |       |      |      |
-   Cilium Longhorn Security Media  Home  Gaming
-                                  Apps
-            |                     |
-            +----------+----------+
-                       |
-                 Kubernetes
-                       |
-                 Talos Linux
-                       |
-                8 Bare-Metal
-                    Nodes
+```mermaid
+flowchart TD
+    Admin[Administrator] -->|Entra OIDC| API[Kubernetes API]
+    Repo[GitHub main] -->|source| Flux[Flux controllers]
+    Flux -->|reconcile| API
+    API -->|schedule| Apps[Application workloads]
+    API -->|manage| Platform[Platform services]
+    Platform --> CNI[Cilium + kube-proxy]
+    Platform --> Storage[Longhorn]
+    Apps -->|PVCs| Storage
+    Edge[Cloudflare Tunnel / OCI edge] -->|selected routes| Apps
+    Storage -->|remote backups| B2[Backblaze B2]
+    Health[Gatus / diagnostics] -->|observations| API
 ```
 
-### Core Components
+The arrows describe control, traffic and data paths—not an assumption that every application is publicly reachable. Cilium provides pod connectivity, while kube-proxy retains Kubernetes service routing.
 
-| Layer | Responsibility |
-| :--- | :--- |
-| **Talos Linux** | Immutable, API-managed node operating system |
-| **Kubernetes** | Container orchestration and workload scheduling |
-| **Flux CD** | GitOps reconciliation and deployment |
-| **Cilium** | Pod networking and service connectivity |
-| **Longhorn** | Distributed persistent block storage |
-| **Kyverno / PSA** | Admission policies and workload security |
-| **SOPS / age** | Encrypted configuration secrets |
-| **Gatus / Upptime** | Internal health checks and external availability |
+## Responsibilities
 
-## GitOps Architecture
+| Layer | Primary responsibility |
+| --- | --- |
+| Talos | Immutable node operating system and Kubernetes bootstrap |
+| Kubernetes | Scheduling, APIs, workload controllers and RBAC |
+| Flux | Reconciliation of reviewed Git state |
+| Cilium | Pod network connectivity over Geneve |
+| Longhorn | Replicated Kubernetes persistent volumes |
+| Edge | Approved private and public access paths |
+| Entra, PSA, Kyverno | Human identity and preventive workload controls |
+| Kubescape, Gatus | Assessments, freshness and operational health |
 
-GitHub is the source of truth for the cluster's desired state.
+## Failure boundaries
 
-Flux monitors the `main` branch and reconciles Kubernetes resources automatically.
+Three control-plane nodes preserve quorum under an individual control-plane failure; five workers supply general workload capacity. All eight nodes can contribute Longhorn disks, so losing a node can affect both computing and storage placement.
 
-```text
-homelab-infra/
-|
-+-- clusters/
-|   +-- home/           # Flux entrypoint
-|
-+-- infra/              # Platform infrastructure
-+-- apps/               # Application manifests
-+-- secrets/            # SOPS-encrypted secrets
-+-- terraform/          # External cloud infrastructure
-+-- scripts/            # Validation and operations
-```
+A failed application is distinct from a failed node, broken networking, or loss of a remote backup credential. Restoring Kubernetes from Git does **not** restore databases, media files or secrets by itself. [[Backup and Recovery]] explains the layers.
 
-### Deployment Flow
+## Design decisions
 
-1. Infrastructure changes are committed to Git.
-2. GitHub Actions validates the proposed configuration.
-3. Changes are reviewed and merged into `main`.
-4. Flux detects the new revision.
-5. Kubernetes resources are reconciled to the desired state.
+Kubernetes nodes use Talos rather than a general-purpose SSH-managed Linux distribution. Cilium runs as the primary CNI with `policyEnforcementMode: never`; NetworkPolicies are not an enforced isolation boundary. Monitoring uses Gatus, Upptime and targeted diagnostics rather than a large Prometheus/Grafana/Loki stack.
 
-> [!IMPORTANT]
-> Flux-managed resources should not be modified directly in the cluster. Changes must be made in Git to prevent configuration drift or unintended reversions.
+GitHub stays outside the cluster as the infrastructure GitOps source, while self-hosted Gitea serves independent development workflows. High-risk upgrades and workload security exceptions are reviewed separately from routine maintenance.
 
-See [[Flux GitOps]] for reconciliation, dependency ordering, and deployment procedures.
+## Where to go next
 
-## Networking
-
-Cilium provides the primary Kubernetes CNI using Geneve encapsulation.
-
-| Component | Configuration |
-| :--- | :--- |
-| Primary CNI | Cilium |
-| Routing | Geneve overlay |
-| Pod Network | `10.245.0.0/16` |
-| IPAM | Cilium Cluster Pool |
-| Service Proxy | kube-proxy |
-| Network Policy Enforcement | Disabled intentionally |
-| Public Routing | Cloudflare Tunnel / WireGuard |
-| CNI Chaining | portmap |
-| Public Edge Reverse Proxy | Caddy |
-
-The cluster uses Cloudflare Tunnel for managed public services and a separate Oracle Cloud WireGuard edge for selected applications.
-
-> [!IMPORTANT]
-> Cilium network policy enforcement is intentionally disabled. NetworkPolicy resources do not provide active Cilium traffic isolation in this configuration.
-
-See [[Network Architecture]] and [[Cilium]] for networking details.
-
-## Storage and Backups
-
-Longhorn provides distributed block storage across all eight nodes.
-
-| Feature | Design |
-| :--- | :--- |
-| Storage Platform | Longhorn |
-| Participating Nodes | All 8 |
-| Default Replication | 3 replicas |
-| Backup Destination | Backblaze B2 |
-| Application Backups | Workload-specific backup jobs |
-| Recovery | Longhorn and independent application recovery procedures |
-
-Longhorn uses local disks for replicated storage, while Backblaze B2 provides off-cluster backup storage.
-
-> [!WARNING]
-> Node maintenance affects both Kubernetes workloads and Longhorn storage. Verify volume health, replica availability, and disk schedulability before draining, rebooting, or removing nodes.
-
-See [[Longhorn]] and [[Backup and Recovery]].
-
-## Identity and Security
-
-Cluster administration uses Microsoft Entra ID with Kubernetes RBAC.
-
-| Component | Purpose |
-| :--- | :--- |
-| Entra ID | OIDC authentication |
-| Kubernetes RBAC | Administrative permissions |
-| SOPS / age | Git-stored secret encryption |
-| Kyverno | Admission policy enforcement |
-| Pod Security Admission | Namespace security standards |
-| Talos Certificates | Emergency recovery access |
-
-> [!IMPORTANT]
-> Talos recovery credentials, Kubernetes private keys, and unencrypted secrets are not stored in this public repository. Recovery material is maintained separately.
-
-See [[Identity and Access]] and [[SOPS and Secrets]].
-
-## Cluster Operations
-
-The cluster is designed around automated deployments and controlled maintenance.
-
-| Function | Tool |
-| :--- | :--- |
-| Configuration Management | Flux CD |
-| Dependency Updates | Renovate |
-| CI Validation | GitHub Actions |
-| Internal Monitoring | Gatus |
-| External Monitoring | Upptime |
-| Diagnostics | Kubernetes MCP, kubectl, Talos |
-| Backup Storage | Backblaze B2 |
-
-### Basic Health Checks
-
-```bash
-# Kubernetes nodes
-kubectl get nodes -o wide
-
-# Flux reconciliation
-flux get kustomizations -A
-
-# Resource utilisation
-kubectl top nodes
-
-# Longhorn volumes
-kubectl -n longhorn-system get volumes.longhorn.io
-```
-
-> [!NOTE]
-> The cluster does not use a dedicated Prometheus, Grafana, or Loki stack. Diagnostics rely on live Kubernetes metrics, events, logs, and purpose-built health checks.
-
-See [[Monitoring and Alerts]] and [[Cluster Maintenance]].
-
----
-
-## Related Documentation
-
-- [[Hardware and Nodes]]
-- [[Talos Linux]]
-- [[Flux GitOps]]
-- [[Network Architecture]]
-- [[Longhorn]]
-- [[Identity and Access]]
-- [[Cluster Maintenance]]
-
-**Source:** [Cluster configuration](https://github.com/RovxBot/homelab-infra/tree/main/clusters/home)
+- [[Hardware and Nodes]] — machine roles and storage placement.
+- [[Kubernetes]] and [[Talos Linux]] — platform operation.
+- [[Network Architecture]] — exposure and trust boundaries.
+- [[Flux GitOps]] — change and reconciliation model.
+- [Cluster composition](https://github.com/RovxBot/homelab-infra/tree/main/clusters/home) — authoritative manifests.

@@ -1,274 +1,72 @@
-
 # Kubernetes
 
-[Home](Home) / [Cluster Architecture](Cluster-Architecture) / **Kubernetes**
+[Home](Home) / **Kubernetes**
 
-## Overview
+Kubernetes orchestrates applications and platform services across the eight Talos nodes. Flux manages Kubernetes desired state; the Kubernetes API authenticates normal administrators through Microsoft Entra OIDC and applies RBAC to authorise operations.
 
-**cooked-k8s** is a self-hosted Kubernetes cluster running on eight Talos Linux nodes.
+| Property | Current design |
+| --- | --- |
+| Cluster | `cooked-k8s` |
+| Nodes | Three control plane, five workers |
+| Operating system | Talos Linux |
+| CNI | Cilium with Geneve overlay |
+| Services | kube-proxy retained |
+| Persistent storage | Longhorn CSI and selected external NFS |
 
-Kubernetes manages application scheduling, service discovery, container lifecycle, and persistent workloads. Infrastructure and application deployments are managed through Flux CD.
+## How the cluster is organised
 
-| Property | Configuration |
-| :--- | :--- |
-| Distribution | Talos-managed Kubernetes |
-| Nodes | 8 |
-| Control Plane | 3 nodes |
-| Workers | 5 nodes |
-| Container Runtime | containerd |
-| CNI | Cilium |
-| Service Proxy | kube-proxy |
-| DNS | Kubernetes CoreDNS |
-| Storage | Longhorn, NFS |
-| GitOps | Flux CD |
-| Authentication | Microsoft Entra OIDC |
+The control plane manages Kubernetes API, scheduling and cluster state. Worker nodes execute application workloads; infrastructure DaemonSets and Longhorn processes also run on eligible control-plane nodes.
 
-> [!NOTE]
-> Kubernetes and Talos versions are deliberately not pinned in this document. Use `kubectl version` and `talosctl version` to check installed versions.
+Namespace and workload ownership are reviewed in Git. A reconciled manifest is not a guarantee of a healthy application: readiness, available replicas, storage and downstream dependencies must also be checked.
 
-## Workload Architecture
+## Namespace onboarding
 
-Applications are deployed using native Kubernetes workload controllers.
+A reviewed opt-in contract allows Flux to manage four namespace defaults together: Namespace, LimitRange, ResourceQuota and NetworkPolicy. Consumer Flux Kustomizations wait for the namespace bundle's readiness before applying workloads.
 
-| Controller | Purpose | Examples |
-| :--- | :--- | :--- |
-| Deployment | Stateless and managed application workloads | Gitea, Immich, Home Assistant |
-| StatefulSet | Persistent stateful services | Databases |
-| DaemonSet | Node-level services | Cilium, kube-proxy, Longhorn |
-| Job | One-time operations | Database initialization |
-| CronJob | Scheduled operations | Backups, maintenance |
-
-Kubernetes schedules workloads according to resource availability, node constraints, tolerations, and application requirements.
-
-### Scheduling
-
-The cluster has several scheduling considerations:
-
-- **Control-plane nodes:** Tainted to protect control-plane capacity.
-- **Storage:** Longhorn components tolerate control-plane taints.
-- **GPU workloads:** NVIDIA resources are available on `metal4`.
-- **Pinned workloads:** Some applications require specific nodes or host ports.
-- **Priority classes:** Critical workloads can take precedence under resource pressure.
-
-Custom priority classes include:
-
-| Priority Class | Purpose |
-| :--- | :--- |
-| `wotlk-critical` | Protect essential game-server workloads |
-| `media-low` | Lower-priority media workloads |
-| `longhorn-critical` | Longhorn storage services |
+The `policy-check` namespace is the verified example. Label-only enrolment is unsupported, and lifecycle/prune protections require a reviewed decommission sequence. Existing namespaces are **not** implicitly migrated to this contract.
 
 > [!IMPORTANT]
-> Node affinity and hard scheduling constraints can prevent workloads from moving during maintenance. Check placement requirements before draining nodes.
+> A declared `default-deny` NetworkPolicy does not currently isolate pods. Cilium runs with `policyEnforcementMode: never`.
 
-See [[Hardware and Nodes]].
+The [namespace onboarding contract](https://github.com/RovxBot/homelab-infra/blob/main/infra/namespace-defaults/README.md) owns the exact bundle and validation procedure. See [[Flux GitOps]].
 
-## Namespaces
+## Security boundaries
 
-Namespaces separate applications and infrastructure services into logical management boundaries.
+Normal human access uses three Entra application roles mapped to Kubernetes RBAC. Workload controllers use dedicated ServiceAccounts. PSA and Kyverno provide preventive controls; Kubescape performs separate posture and vulnerability assessments.
 
-### Infrastructure
+The operator role is privileged in practice: `pods/exec`, attach and port-forwarding can expose application credentials even without direct Secret API permissions. See [[Kubernetes RBAC]] and [[Identity and Access]].
 
-| Namespace | Purpose |
-| :--- | :--- |
-| `kube-system` | Kubernetes and Cilium components |
-| `flux-system` | GitOps controllers |
-| `longhorn-system` | Distributed storage |
-| `kyverno` | Admission policy engine |
-| `monitoring` | Gatus health monitoring |
-| `diagnostics` | Kubernetes MCP diagnostics |
-| `cloudflared` | Cloudflare Tunnel |
-| `wireguard` | WireGuard networking |
+## Storage and availability
 
-### Applications
+The default `longhorn` StorageClass normally provisions three replicated copies with a `Delete` reclaim policy. Gitea uses a dedicated retention-oriented class; external NFS mounts are independently managed and backed up through their own processes.
 
-| Namespace | Services |
-| :--- | :--- |
-| `gitea` | Gitea and supporting services |
-| `gitea-runners` | Self-hosted CI runners |
-| `immich` | Photo management |
-| `media` | Jellyfin and media applications |
-| `home-assistant` | Home automation |
-| `security` | Vaultwarden |
-| `wotlk` | AzerothCore WotLK |
-| `mop` | Mists of Pandaria server |
-| `openbrew` | Brewing management |
+For control-plane or node work, verify healthy Longhorn replicas and suitable disk headroom, in addition to Kubernetes node readiness. [[Longhorn]] is the authoritative storage guide.
 
-Additional applications use dedicated namespaces where appropriate.
-
-> [!NOTE]
-> Namespaces provide logical separation and RBAC boundaries, but do not automatically provide network isolation.
-
-## Networking and Services
-
-Cilium provides pod networking using a Geneve overlay. Kubernetes service routing is retained through kube-proxy.
-
-| Component | Configuration |
-| :--- | :--- |
-| Pod Network | `10.245.0.0/16` |
-| Service Discovery | CoreDNS |
-| Pod Networking | Cilium |
-| Service Routing | kube-proxy |
-| Internal Services | ClusterIP |
-| LAN Access | Selected NodePort services |
-| External Access | Cloudflare Tunnel / WireGuard |
-
-### Service Exposure
-
-Applications are exposed according to their access requirements.
-
-| Method | Purpose |
-| :--- | :--- |
-| ClusterIP | Internal service-to-service communication |
-| NodePort | Selected services accessible from trusted networks |
-| Cloudflare Tunnel | Managed external HTTPS routing |
-| WireGuard | Private networking and selected public-edge routing |
-| HostPort | Dedicated game-server listeners on selected nodes |
-| HostNetwork | Home Assistant LAN multicast and device discovery |
-
-> [!IMPORTANT]
-> NodePort services are intended for trusted-network access unless explicitly included in the approved edge design. They must not be exposed through unrestricted WAN port forwarding.
-
-> [!NOTE]
-> Cilium network policy enforcement is intentionally disabled. NetworkPolicy manifests may exist, but they are not an active Cilium isolation boundary.
-
-See [[Network Architecture]] and [[Cilium]].
-
-## Persistent Storage
-
-| Storage Class | Purpose | Reclaim Policy |
-| :--- | :--- | :--- |
-| `longhorn` | General replicated persistent storage | Delete |
-| `longhorn-gitea-retain` | Gitea persistent storage | Retain |
-| `nfs` | External shared filesystem storage | Deployment-specific |
-
-Longhorn provides distributed block storage and supports both RWO and RWX volumes. Backblaze B2 provides remote backup storage rather than live Kubernetes volume provisioning.
-
-External NFS volumes require independent backup arrangements. Immich photo storage is backed up using Restic rather than Longhorn.
-
-See [[Backup and Recovery]], [[Longhorn]] and [[Backup and Recovery]].
-
-## Security and Access
-
-Kubernetes administration uses Entra OIDC with role-based access control.
-
-| Role | Access |
-| :--- | :--- |
-| `homelab.admin` | Full cluster administration |
-| `homelab.operator` | Diagnostics, pod exec, attach and port-forwarding |
-| `homelab.viewer` | Read-only access to approved Kubernetes resources |
-
-> [!IMPORTANT]
-> The operator role does not have direct Secret API permissions, but pod execution and attachment can provide indirect access to sensitive application data. Treat operator access as privileged.
-
-Additional security controls include:
-
-- **Pod Security Admission:** Namespace-specific workload security levels.
-- **Kyverno:** Policy-based admission and governance.
-- **SOPS / age:** Encryption of Git-stored Kubernetes secrets.
-- **Service Accounts:** Workload identities with scoped permissions.
-- **CI Validation:** Configuration and policy checks before deployment.
-
-> [!IMPORTANT]
-> Pod Security Admission is configured per namespace. Some workloads require explicit `privileged` or `baseline` settings; the entire cluster is not uniformly `restricted`.
-
-See [[Identity and Access]], [[Kubernetes RBAC]], and [[Kyverno]].
-
-## GitOps Management
-
-Flux CD manages Kubernetes resources from the `homelab-infra` repository.
-
-```text
-GitHub
-  |
-  v
-Flux Source Controller
-  |
-  v
-Flux Kustomizations
-  |
-  +-- Infrastructure
-  +-- Networking
-  +-- Storage
-  +-- Security
-  +-- Applications
-```
-
-The cluster's primary Flux entrypoint is:
-
-[`clusters/home/`](https://github.com/RovxBot/homelab-infra/tree/main/clusters/home)
-
-Flux uses Kustomize and Helm to reconcile the desired state. SOPS-encrypted secrets are decrypted in the cluster.
-
-> [!IMPORTANT]
-> Git is the source of truth for Flux-managed resources. Avoid direct changes to live objects unless performing a documented emergency recovery operation.
-
-See [[Flux GitOps]].
-
-## Administration
-
-Normal administration uses the Entra-authenticated Kubernetes configuration.
-
-### Health and Inventory
+## Check cluster health
 
 ```bash
-# Select Entra authentication
-export KUBECONFIG="$HOME/.config/talos/cooked-k8s/kubeconfig-entra"
-
-# Cluster identity
-kubectl config current-context
-kubectl auth whoami
-
-# Nodes and namespaces
-kubectl get nodes -o wide
-kubectl get namespaces
-
-# Workload controllers
-kubectl get deployments,statefulsets,daemonsets -A
-
-# Storage
-kubectl get storageclass
+kubectl get nodes
+kubectl get pods -A --field-selector=status.phase!=Running
+kubectl get deployment,statefulset -A
 kubectl get pvc -A
-
-# Resource utilisation
-kubectl top nodes
-kubectl top pods -A
-
-# GitOps reconciliation
+kubectl get events -A --sort-by=.lastTimestamp
 flux get kustomizations -A
 ```
 
-### Troubleshooting
+The filtered Pods command can also show successfully completed Jobs; investigate actual conditions and restarts instead of assuming every non-Running entry is a fault. Compare ready replicas with desired counts and verify all expected Flux Kustomizations are Ready.
 
-```bash
-# Recent cluster events
-kubectl get events -A --sort-by=.lastTimestamp
+## Troubleshoot
 
-# Application logs
-kubectl logs -n <namespace> <pod>
+| Symptom | First check | Related topic |
+| --- | --- | --- |
+| User receives HTTP 401/403 | OIDC token versus RBAC decision | [[Microsoft Entra ID]], [[Kubernetes RBAC]] |
+| Pod cannot start | Events, admission rejection, image and volume mount | [[Identity and Access]] |
+| PVC remains Pending | Storage class and replica scheduling | [[Longhorn]] |
+| Service unreachable | Endpoints, Service, Cilium and edge route | [[Network Architecture]] |
+| Git state does not appear | Flux source, dependencies and reconciliation | [[Flux GitOps]] |
 
-# Workload details
-kubectl describe pod -n <namespace> <pod>
-```
+## Source and related pages
 
-> [!TIP]
-> Start with workload status, events, and logs before restarting a pod. Restarting can remove useful evidence of the original failure.
-
-For remote read-only diagnostics, the cluster also provides a Kubernetes MCP endpoint.
-
-See [[Kubernetes Diagnostics]] and [[Troubleshooting Guide]].
-
----
-
-## Related Documentation
-
-- [[Cluster Architecture]]
-- [[Hardware and Nodes]]
-- [[Talos Linux]]
-- [[Flux GitOps]]
-- [[Network Architecture]]
-- [[Longhorn]]
-- [[Identity and Access]]
-- [[Cluster Maintenance]]
-
-**Source:** [Kubernetes configuration](https://github.com/RovxBot/homelab-infra/tree/main/clusters/home)
+- [Flux cluster entry point](https://github.com/RovxBot/homelab-infra/tree/main/clusters/home).
+- [Namespace default contract](https://github.com/RovxBot/homelab-infra/tree/main/infra/namespace-defaults).
+- [[Talos Linux]] · [[Cilium]] · [[Cluster Architecture]].
