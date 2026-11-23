@@ -367,6 +367,16 @@ Full data verification may require substantial downloads and additional time.
 
 Never initialise a replacement repository merely because an existing repository cannot be opened.
 
+### Security Assessment Evidence
+
+Kubescape assessment databases and retained reports use persistent Kubernetes storage.
+
+The existing Longhorn backup architecture provides the relevant volume-level recovery mechanism.
+
+A successful volume backup does not independently prove that the assessment application, database cache or report history can be restored and resumed correctly.
+
+Do not describe Kubescape evidence as independently restore-tested until an isolated recovery procedure has been verified.
+
 ## Restore Validation
 
 Backups should be restored into isolated test environments before being relied upon for production recovery.
