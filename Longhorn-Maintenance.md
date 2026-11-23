@@ -1,0 +1,93 @@
+# Longhorn maintenance
+
+[Home](Home) / [Longhorn](Longhorn) / **Longhorn Maintenance**
+
+Longhorn maintenance is performed conservatively: preserve the original data and volume identities, verify independent recovery points, and process one guarded storage operation at a time. This page is the entry point for existing scripts and runbooks; it does **not** replace their version-specific safety checks.
+
+| Property | Current design |
+| --- | --- |
+| Storage engine | Longhorn V1 |
+| Typical replicas | Three, on distinct nodes |
+| Maintenance mode | Reviewed, serialized, evidence-gated |
+| Primary health gate | `scripts/cilium-primary-health.sh` |
+| Recovery dependency | Completed Backblaze B2 volume/system backups |
+| Source of exact procedures | `docs/runbooks/longhorn-*.md` |
+
+## Before any storage maintenance
+
+1. Confirm the maintenance goal, affected volumes and intended customer impact.
+2. Record the current Flux, node, Cilium and Longhorn health. Check that all relevant volumes have healthy replicas and no rebuild, migration or competing backup operation is running.
+3. Confirm sufficient *physical disk* headroom for the proposed work, including temporary snapshot coalescing and replica rebuilds; PVC free space alone is insufficient.
+4. Verify a fresh independent recovery point and the required application-consistency test. Longhorn's maintenance gates require a completed, error-free volume backup whose **source snapshot** was captured within the preceding 24 hours.
+5. Plan a single operation, its stop conditions, workload verification and a manual recovery route. Do not combine engine upgrades with snapshot retirement or disk repair.
+
+```bash
+./scripts/cilium-primary-health.sh
+./scripts/cilium-primary-health.sh --node metal4
+kubectl -n longhorn-system get volumes.longhorn.io,nodes.longhorn.io
+kubectl -n longhorn-system get systembackups.longhorn.io
+kubectl -n longhorn-system get backuptargets.longhorn.io
+kubectl get pvc -A
+```
+
+The health script is read-only. It incorporates the primary-CNI, node-address, Flux and Longhorn checks relevant to Talos maintenance. A failed gate is a **stop condition**, not permission to disable a controller.
+
+## Maintenance procedures
+
+| Task | Supported entry point | Mandatory distinction |
+| --- | --- | --- |
+| Engine image convergence | [Engine upgrade runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/longhorn-engine-upgrades.md) | Managers first, then one volume engine at a time |
+| Pre-upgrade recovery capture | [Volume backup runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/longhorn-volume-backups.md) | Ready system archive **and** fresh completed volume backups |
+| Snapshot history cleanup | [Local retention runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/longhorn-snapshot-retention.md) | Keep two local points; protect CSI references |
+| Idle or incomplete purge | [Snapshot purge runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/longhorn-idle-snapshot-purge.md) | Diagnose native purge state; do not delete replica files |
+| Empty disk identity mismatch | [Empty-disk identity runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/longhorn-empty-disk-identity.md) | Only for independently confirmed empty disks |
+| Stale volume attachment | [Attachment recovery runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/longhorn-stale-attachment.md) | Establish lack of active consumers before removal |
+| RWX export refresh | [Share-manager runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/longhorn-share-manager-refresh.md) | One NFS export at a time; validate client mounts |
+| CSI snapshot API | [Snapshot API runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/longhorn-csi-snapshot-api.md) | Retain snapshot content and protect CRDs |
+| Remote backup history | [Retention runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/longhorn-latest-backup-retention.md) | Native deletion only after recovery-point gates |
+
+### Engine upgrade sequence
+
+Changing the HelmRelease updates managers and makes a new engine image available; existing V1 volume engines may remain on their previous image. Follow the supported **one-minor-version-at-a-time** path. Finish manager rollout, verify the target image, and upgrade one volume at a time with `scripts/longhorn-upgrade-engines.py`.
+
+The helper defaults to dry-run and validates current manager/engine compatibility, replica health, backup freshness and absence of competing operations. Its `--apply` mode is an intentional infrastructure mutation and requires approval of the current runbook. Never downgrade managers or engines to force an incomplete update to finish.
+
+### Local snapshots and capacity
+
+The local retention policy preserves two recent snapshot points per volume. Snapshot deletion can trigger block coalescing and temporary disk growth; apparent snapshot size is not a safe capacity estimate. `scripts/longhorn-prune-snapshots.py` checks capacity and CSI VolumeSnapshot references and waits for native cleanup. Do not delete files under Longhorn's data directory or use object-store lifecycle rules to remove referenced backup blocks.
+
+### Disk identity and attachments
+
+An empty disk with a stale recorded UUID may be eligible for the guarded identity repair helper. The procedure requires proof of zero scheduled replicas, zero filesystem data and no remaining references to either UUID. **Never** use it on a disk containing volume replicas or format a disk to resolve an unexplained identity mismatch.
+
+A stale attachment is likewise not automatically safe to remove. Confirm that no current consumer or recovery operation holds the volume before following the dedicated procedure. Preserve original PV/PVC identities during diagnosis.
+
+### RWX volumes
+
+Longhorn RWX volumes use NFS share-manager pods backed by replicated block storage. After engine work or a share-manager failure, verify the export, actual client mounts and application I/O before treating the volume as recovered. Avoid refreshing several RWX exports concurrently.
+
+## Verify completion
+
+```bash
+kubectl -n longhorn-system get volumes.longhorn.io
+kubectl -n longhorn-system get nodes.longhorn.io
+kubectl -n longhorn-system get backups.longhorn.io
+kubectl get pods,pvc -A
+./scripts/cilium-primary-health.sh
+```
+
+Successful completion means the original claims are still bound, required replicas are healthy on distinct nodes, no unexpected attachment or rebuild remains, applications can read/write their original data, and verified remote backups remain available. Restore a selected backup to a **separate** volume to establish recoverability; a green backup status alone is not an application-level restore test.
+
+| Symptom | First investigation |
+| --- | --- |
+| Volume degraded | Replica identities, node availability and rebuilding |
+| Volume cannot attach | CSI, Talos iSCSI and current consumers |
+| Unexpected low disk space | Allocated blocks, local snapshot chain and temporary headroom |
+| RWX client stalls | Share-manager, export readiness and client mounts |
+| Backup appears recent but is rejected | Compare source snapshot time, not just completion time |
+| DiskFilesystemChanged | Run read-only empty-disk identity qualification; stop if data exists |
+
+## Related pages
+
+- [[Longhorn]] · [[Backup and Recovery]] · [[Backblaze B2]] · [[Cluster Maintenance]]
+- [Longhorn operational runbooks](https://github.com/RovxBot/homelab-infra/tree/main/docs/runbooks) · [Maintenance helpers](https://github.com/RovxBot/homelab-infra/tree/main/scripts)

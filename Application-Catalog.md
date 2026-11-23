@@ -16,9 +16,9 @@ The application catalog is a starting point for services deployed to `cooked-k8s
 | Home Assistant | `home-assistant` | Home automation, dashboards and local integrations |
 | [[Stirling PDF]] | `stirling-pdf` | PDF conversion and processing; Entra OIDC |
 | [[OpenBrew]] | `openbrew` | Brewing recipes and sessions; OAuth2 Proxy / Entra |
-| Memos | `memos` | Notes and writing |
-| Wger | `wger` | Fitness and activity management |
-| Invoice Ninja | `invoiceninja` | Invoicing and business records |
+| [[Memos]] | `memos` | Notes and writing |
+| [[Wger]] | `wger` | Fitness and activity management |
+| [[Invoice Ninja]] | `invoiceninja` | Invoicing and business records |
 
 The exact public route configuration belongs to [[Cloudflare Tunnel]] and [[Network Architecture]]. Service identities and access controls are described in [[Identity and Access]].
 
@@ -40,7 +40,7 @@ The media stack uses multiple Services with distinct connectivity and authentica
 | Application | Namespace | Purpose |
 | --- | --- | --- |
 | [[BirdNET-Go]] | `birdnet-go` | Local bird-sound detection from network camera audio |
-| Mosquitto | Infrastructure-managed | MQTT message distribution for integrations |
+| [[Mosquitto MQTT]] | Infrastructure-managed | MQTT message distribution for integrations |
 | [[Homepage]] | `homepage` | Application landing page and infrastructure status presentation |
 | Homepage assets | `homepage` | Separately served static dashboard assets |
 
@@ -52,7 +52,7 @@ BirdNET-Go publishes events to Home Assistant via MQTT. Homepage's `pod-report` 
 | --- | --- | --- |
 | [[AzerothCore WotLK]] | `wotlk` | WoW 3.3.5a game world, auth, databases and custom modules |
 | [[SkyFire MoP]] | `mop` | Separate Mists of Pandaria game realm |
-| Grimguzzler registration | `wotlk` | Game account registration frontend |
+| [[Grimguzzler Registration]] | `wotlk` | Game account registration frontend |
 | [[Gitea]] | `gitea` | Private Git, Actions, issues, releases and recovery |
 | [[Gitea Runners]] | `gitea-runners` | Two on-demand Linux CI runner pools |
 
@@ -63,6 +63,11 @@ AzerothCore and MoP image builds are controlled by distinct GitHub Actions workf
 | Platform capability | Documentation |
 | --- | --- |
 | Kubernetes networking | [[Cilium]] · [[Network Architecture]] |
+| Namespace provisioning | [[Namespace Onboarding]] |
+| GPU scheduling | [[GPU Operator]] |
+| MQTT distribution | [[Mosquitto MQTT]] |
+| Architecture decisions | [[Architecture Decisions]] |
+| Storage maintenance | [[Longhorn Maintenance]] |
 | Persistent volumes | [[Longhorn]] |
 | Encrypted configuration | [[SOPS and Secrets]] |
 | Identity and access | [[Microsoft Entra ID]] · [[Kubernetes RBAC]] |
@@ -73,11 +78,12 @@ AzerothCore and MoP image builds are controlled by distinct GitHub Actions workf
 
 ## Add or change an application
 
-Add an application by reviewing its manifest directory under [`apps/`](https://github.com/RovxBot/homelab-infra/tree/main/apps), choosing an explicit Flux owner, securing its namespace and Secrets, and validating storage, authentication and backup boundaries. New namespaces may use the opt-in namespace bundle documented in [[Flux GitOps]]. A separate page is warranted when a service has important recovery, identity or operational complexity.
+Add an application by reviewing its manifest directory under [`apps/`](https://github.com/RovxBot/homelab-infra/tree/main/apps), choosing an explicit Flux owner, securing its namespace and Secrets, and validating storage, authentication and backup boundaries. New namespaces may use the explicit, reviewed opt-in bundle documented in [[Namespace Onboarding]]. A separate page is warranted when a service has important recovery, identity or operational complexity.
 
 After deployment, confirm representative health and update the catalog entry. Keep image pins, ephemeral IPs and transient replica counts in Git or live monitoring rather than reproducing them here.
 
 ## Related pages
 
 - [[Cluster Architecture]] · [[Flux GitOps]] · [[Cloudflare Tunnel]] · [[Home Assistant]]
+- [[Namespace Onboarding]] · [[Architecture Decisions]]
 - [Application manifests](https://github.com/RovxBot/homelab-infra/tree/main/apps).

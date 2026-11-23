@@ -6,6 +6,8 @@
 - [[Talos Linux]]
 - [[Kubernetes]]
 - [[Flux GitOps]]
+- [[Namespace Onboarding]]
+- [[Architecture Decisions]]
 
 ### Network and edge
 - [[Network Architecture]]
@@ -24,9 +26,14 @@
 
 ### Storage and recovery
 - [[Longhorn]]
+- [[Longhorn Maintenance]]
 - [[Backblaze B2]]
 - [[Backup and Recovery]]
 - [[Disaster Recovery]]
+
+### Platform integrations
+- [[GPU Operator]]
+- [[Mosquitto MQTT]]
 
 ### Operations and automation
 - [[Monitoring and Alerts]]
@@ -49,6 +56,10 @@
 - [[Koito]]
 - [[AzerothCore WotLK]]
 - [[SkyFire MoP]]
+- [[Grimguzzler Registration]]
+- [[Wger]]
+- [[Invoice Ninja]]
+- [[Memos]]
 
 ---
 
