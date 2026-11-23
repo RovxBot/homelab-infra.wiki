@@ -209,6 +209,35 @@ Oracle Cloud resources are managed separately through Terraform and HCP Terrafor
 
 See [[Oracle Cloud Infrastructure]].
 
+
+## Namespace Onboarding
+
+New namespaces can opt into a reviewed, Flux-owned namespace defaults bundle.
+
+| Resource | Purpose |
+| :--- | :--- |
+| Namespace | Ownership, admission and PSA metadata |
+| LimitRange | Default container requests and limits |
+| ResourceQuota | Namespace resource ceilings |
+| NetworkPolicy | Declared ingress and egress boundaries |
+
+Enrollment requires a complete reviewed Git change and a dedicated Flux Kustomization. Adding a bootstrap label alone does not enable namespace defaults.
+
+The namespace Kustomization must become Ready before dependent workloads reconcile.
+
+The `policy-check` namespace provides a deployed, non-production-consumer validation of this contract.
+
+### Lifecycle Protection
+
+Managed default resources use prune protection. Namespace removal requires a separately reviewed decommissioning process that accounts for workloads, storage and backup dependencies.
+
+Accidental removal of a source manifest must not be interpreted as approval to delete associated infrastructure.
+
+> [!IMPORTANT]
+> The NetworkPolicy default-deny specification is declarative only. Production Cilium still uses `policyEnforcementMode: never`; it does not actively enforce these traffic restrictions.
+
+See [[Kubernetes]], [[Cilium]] and the [namespace onboarding contract](https://github.com/RovxBot/homelab-infra/blob/main/infra/namespace-defaults/README.md).
+
 ### CI Validation
 
 The repository uses change-aware checks, including:
