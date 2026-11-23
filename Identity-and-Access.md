@@ -218,6 +218,33 @@ Periodic access reviews should include:
 - Kubernetes ServiceAccount permissions.
 - Independent recovery credential validity.
 
+
+### Security Assessment and Runtime Detection
+
+The security platform separates preventive controls from detection and assessment.
+
+| Component | Responsibility |
+| :--- | :--- |
+| Pod Security Admission | Namespace-level workload restrictions |
+| Kyverno | Admission validation and policy governance |
+| Kubescape | Security posture and vulnerability assessments |
+| Grype | Vulnerability database used for image matching |
+| Runtime Node Agent | Scoped runtime detection canary |
+| Gatus | Assessment freshness and failure monitoring |
+
+Kubescape uses scheduled, resource-gated assessments with persisted results and explicit freshness requirements.
+
+The image assessment workflow operates on a curated workload cohort rather than claiming complete cluster-wide vulnerability coverage.
+
+The runtime agent is restricted to a single approved Talos worker. This is a canary, not a full-cluster runtime deployment.
+
+> [!IMPORTANT]
+> A successful assessment means the scanner completed and produced trustworthy evidence. It does not mean that no vulnerabilities or policy violations were detected.
+
+Detection findings require review and human-approved remediation. The assessment platform does not automatically modify affected workloads.
+
+See [[Kubernetes RBAC]] and [[Kubescape]].
+
 ## Troubleshooting
 
 | Symptom | Investigation |
