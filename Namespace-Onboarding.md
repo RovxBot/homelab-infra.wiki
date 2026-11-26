@@ -81,6 +81,14 @@ To retire a namespace, first identify all dependent workloads, PVCs, retained da
 | Namespace objects persist after source removal | Prune protection and deliberate decommission contract |
 | Admission rejection | Review the active policy phase and admission result; do not bypass safeguards |
 
+## Migration history and qualification
+
+[Task 21 acceptance](https://github.com/RovxBot/homelab-infra/blob/4468df762841f1341d1e1061f25f0e0b29da67e0/migration/kyverno/evidence/task21/deployment.json) records the completed chart 3.10.0/application 1.20.0 cutover and its four-scenario qualification. This is a historical receipt, not a fresh health or security-project acceptance claim. [ADR 0003](https://github.com/RovxBot/homelab-infra/blob/main/docs/decisions/0003-flux-namespace-defaults.md) and the retained exception decisions remain the accepted migration record.
+
+[PR #2317](https://github.com/RovxBot/homelab-infra/pull/2317) proposes retiring the abandoned CEL generator and completed activation replay tooling. Its [historical activation reference](https://github.com/RovxBot/homelab-infra/blob/e79c3a8a13c9b0d2067bfa76cd91b69841352938/migration/kyverno/activation/README.md) links the exact original patches/helpers and acceptance receipts. Fresh qualification and merge review for this retirement are pending; the change does not alter production policy or admission behavior.
+
+For qualification, use the [isolated deployment workflow](https://github.com/RovxBot/homelab-infra/actions/workflows/kyverno-cel-rehearsal.yml) on the exact proposed head, explicitly set `reuse_validation=false`, and leave scenarios blank to run all four mandatory scenarios: namespace lifecycle, production sequence, mutation and validation. Verify the run's head SHA matches the PR. The manual reuse default remains unchanged; historical hashes must not be refreshed to approve changed implementation inputs such as `build.py`. Preserve the freeze fixture, legacy namespace bootstrap fixture, migration inventory and policy identity gates. Replay of the completed activation patches is not a current namespace operation.
+
 ## Related pages
 
 - [[Kubernetes]] · [[Flux GitOps]] · [[Cilium]] · [[Identity and Access]]
