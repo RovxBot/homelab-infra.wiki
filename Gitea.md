@@ -48,6 +48,22 @@ The database, repositories, LFS, artifacts and protection metadata use Longhorn 
 
 The public HTTPS route passes through Cloudflare Tunnel. SSH and local HTTP recovery paths are confined to trusted LAN or WireGuard access; do not expose those NodePorts to the WAN.
 
+## Implementation and recovery boundaries
+
+Gitea uses a standalone Flux application, a supported Helm chart, one external PostgreSQL instance and file-backed cache, session and queues. There are no high-availability database/cache subcharts. Database-major and Gitea schema upgrades require a backup first: a Helm rollback does not reverse a database migration.
+
+Dedicated retained claims protect repositories, LFS, artifacts/configuration, PostgreSQL and protection state. Longhorn replication is not an independent backup. Preserve off-cluster encrypted bootstrap material plus exported chart/image inputs so recovery does not depend on the failed Git service or cluster.
+
+Exactly the two named development/reference repositories are protected; action copies and infrastructure recovery inputs are separate, explicit dependencies. Account-wide discovery is not part of recovery. Historical guarded mirroring and its verified previous-ref bundles are documented in the retained [repository mirroring procedure](https://github.com/RovxBot/homelab-infra/blob/main/docs/gitea/repository-mirroring.md); imports remain stopped for the writable primary. No upstream error authorises deletion or ref replacement.
+
+Runners use native Kubernetes job pods, separate controller/job namespaces and narrow namespace RBAC. There is no Docker-in-Docker or advertised Windows/macOS capacity. The original single-job planning limit is historical; the current two pools advertise four jobs each, with actual scheduling constrained by resources and quotas; see [[Gitea Runners]]. Exercise changes in writable scratch repositories, retain the original GitHub workflows and use local checkout/action URLs during recovery. An external registry cache alone does not make recovery independent of GitHub.
+
+Cilium policy enforcement remains `never`; NetworkPolicies document intended traffic and provide no isolation guarantee. Job pods carry no Kubernetes token or host access and are not privileged. Preserve the existing admission controls and the image-bound root/`SYS_PTRACE` exception for LeakSanitizer; see [[Gitea Runners]]. SOPS decryption identities stay out of runner pods.
+
+Gatus's GitHub issue channel depends on GitHub. During an outage inspect local dashboard/log evidence; remote GitHub notifications are not an independent offline alert path.
+
+The superseded 31 October platform inventory is retained in the immutable source below. Its node pressure, software versions, DNS preflight and “GitHub remains primary” statement are historical observations, not current operating instructions. Use the repository-role section above and the retained [operations/acceptance ledger](https://github.com/RovxBot/homelab-infra/blob/main/docs/gitea/operations.md) for the later writable-primary transition and its recovery procedures.
+
 ## Backup and recovery
 
 The daily `gitea-cold-backup` CronJob runs at **02:15 Australia/Adelaide**. It preflights connectivity, locks and staging capacity, stops application writers, captures PostgreSQL and repository data together, then uploads the encrypted Restic recovery point to an independent B2 repository. Retention is **14 daily, 8 weekly, 12 monthly**; repository pruning is a separate reviewed operation.
@@ -75,6 +91,10 @@ Healthy operation requires Gitea, PostgreSQL and the protection service to be re
 | CI queued | [[Gitea Runners]] capacity, job namespaces and admission |
 | Cold backup failed | Preflight reason, maintenance lock and restore state |
 | Repository health alert | Local role/ref invariants and protection service |
+
+## Procedure provenance
+
+Consolidated from [architecture](https://github.com/RovxBot/homelab-infra/blob/4468df762841f1341d1e1061f25f0e0b29da67e0/docs/gitea/architecture.md) under [documentation cleanup PR](https://github.com/RovxBot/homelab-infra/pull/2314). These immutable sources preserve the original observations and rollback context; this documentation edit performs no deployment or new runtime qualification.
 
 ## Related pages
 

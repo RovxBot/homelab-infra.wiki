@@ -28,45 +28,127 @@ flowchart LR
 
 The application's `xsp4` process is bound to loopback inside the Pod; the Kubernetes Service exposes only the authentication proxy. The adapter requires the proxy's validated identity and credential on application requests, preserving the existing local OpenBrew user mapping.
 
-## Identity boundary
+Open **https://openbrew.cooked.beer** and sign in as `sam@cooked.beer`. Homepage also links to OpenBrew. The native account is `sam`; no separate OpenBrew password is needed.
 
-Entra enterprise application assignment and a limited email allowlist control who can enter the service. OAuth2 Proxy verifies identity-provider tokens, while `EntraSso.cs` prevents an existing legacy application cookie from bypassing the proxy. Local password, Google, registration and password-reset routes are disabled by the adapter.
+## Identity and authentication
 
-The adapter is assembled during the startup preparation phase against a reviewed upstream image. It is not a claim that upstream OpenBrew itself supports OIDC. An application upgrade must requalify adapter compatibility and authentication regression tests before the new image is promoted.
+| Setting | Value |
+| --- | --- |
+| Entra application | `OpenBrew OIDC` |
+| Redirect URI (Web) | `https://openbrew.cooked.beer/oauth2/callback` |
+| Delegated scopes | `openid profile email`, consented only for Sam |
+| Client secret expires | 31 October 2027, 10:30 am Adelaide time |
 
-> [!IMPORTANT]
-> Removing a user from Entra assignment prevents future sign-ins but may not immediately revoke an existing OAuth proxy session. Emergency session revocation is a separate credential-rotation and rollout procedure.
+Tenant, client and object identifiers remain in source configuration and the private identity inventory. Confirm the exact application before changing credentials.
 
-See the [OpenBrew Entra implementation and runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/openbrew-entra.md) for its tested authentication paths and operating boundaries.
+The single-tenant enterprise application requires assignment and assigns its
+`OpenBrew.User` role directly to Sam. Existing tenant sign-in/MFA policies
+apply. There is no tenant-wide group or domain-wide access grant.
 
-## Database and persistence
+Upstream supports Google and password login, without native Entra OIDC.
+OAuth2 Proxy validates Entra issuer, audience, signature, nonce, and PKCE,
+then checks an exact email allowlist. Its private Basic credential and
+validated email are checked by `EntraSso.cs` on every application request.
+The adapter sets the native user identity to Sam's persisted OpenBrew user ID.
+Existing application cookies cannot replace the proxy identity. Local
+password, Google, registration and reset routes are disabled by the adapter.
 
-SQL Server Express runs as a separate single-replica Deployment. Its 20 GiB Longhorn volume stores persistent database files; recipe-related media uses a separate 5 GiB claim. Both claims are deliberately protected against routine GitOps pruning.
+Only OAuth2 Proxy is exposed by the Service. XSP binds `127.0.0.1:8085` in
+the same pod. The application requires the shared proxy credential even on
+loopback; `/healthz` returns only a database/account health result for local
+container probes. No application data route bypasses sign-in. NetworkPolicy
+resources document intended ingress; Cilium enforcement is currently disabled.
 
-Express has database-size and edition constraints that must be considered before importing large recipe datasets. The application uses a dedicated restricted SQL identity after bootstrap. Database administrator credentials are not generally provided to the running web process.
+The adapter is compiled during initialization against the pinned upstream
+Mono image. The runtime copies the web root to a bounded `emptyDir`, adds
+the module to the classic ASP.NET `httpModules`, and disables Forms login.
+This preserves the upstream application and avoids maintaining a fork/image.
+Review and rerun adapter and authenticated lifecycle checks before changing
+the upstream image. Upstream source:
+<https://github.com/aderbique/openbrew/tree/024137b34f88eb1a5d24fb34b247dfb6408d4cf7>.
 
-The SQL Server image is mirrored to the reviewed GHCR location because node access to Microsoft's registry is intentionally constrained. The image mirror workflow must preserve the approved upstream source and exact image digest. A rebuilt image or updated dependency is not automatically a safe schema upgrade.
+OAuth sessions expire after at most eight hours and may prompt earlier when
+Entra tokens expire. The proxy trusts forwarded headers only from the Cilium
+pod CIDR (`10.245.0.0/16`); Cloudflared is its direct peer. The session cookie
+retains identity and expiry while omitting upstream OAuth tokens, since the
+application does not consume them. Removing the Entra assignment prevents future sign-ins;
+to revoke existing proxy sessions immediately, rotate the cookie secret in
+the SOPS Secret and roll out the web deployment. Logout clears the proxy
+cookie and opens the tenant's logout endpoint.
 
-A Longhorn volume backup is useful for recovery, but SQL Server startup and database integrity must be validated after restoring it. Do not apply a new application schema and assume reverting the container image can roll the database back.
+Non-secret settings live in [`apps/openbrew/settings.env`](https://github.com/RovxBot/homelab-infra/blob/main/apps/openbrew/settings.env); the canonical adapter is [`apps/openbrew/EntraSso.cs`](https://github.com/RovxBot/homelab-infra/blob/main/apps/openbrew/EntraSso.cs). Sensitive connection strings and proxy credentials remain SOPS-encrypted.
 
-## Configuration and updates
+## Database, uploads, and operation
 
-OpenBrew's application settings live in [`apps/openbrew/settings.env`](https://github.com/RovxBot/homelab-infra/blob/main/apps/openbrew/settings.env); sensitive connection strings and OAuth credentials come from a SOPS-encrypted Secret. The canonical runtime adapter is in `apps/openbrew/EntraSso.cs`.
+SQL Server 2022 Express runs on a dedicated 20 GiB Longhorn PVC. Express is
+limited to 10 GB per database. Recipe photos use a separate 5 GiB PVC mounted
+at `/runtime/Media`, matching the directory XSP serves. Namespace and PVC
+pruning are disabled. Preserve both volumes during rollback or recovery.
+The existing Longhorn system-backup policy remains responsible for volume
+backups; do not treat a running pod or replicated volume as proof of a
+verified off-host recovery point. SQL Server recovery after a volume restore
+must be tested before depending on it for important recipes.
 
-The application and database use `Recreate` updates because each has RWO persistent data. A rollout can temporarily interrupt availability. Review images, adapter tests, protected volumes and recovery readiness together before changing the runtime.
+Local DNS blocks `mcr.microsoft.com`, including node image pulls. The
+`OpenBrew database image` workflow mirrors the exact Microsoft image to
+`ghcr.io/rovxbot/openbrew-sqlserver` with its original digest preserved.
+The package is public and contains only Microsoft's unmodified image.
+Before updating SQL Server, update the workflow source/tag, run the mirror,
+then pin the matching digest in the database Deployment. No cluster DNS or
+registry configuration change is required.
 
-## Operate
+Only the initialization container receives the SQL administrator password.
+It runs upstream's idempotent schema/catalog migrations, creates Sam's local
+account if missing, and provisions a separate `openbrew` SQL login limited
+to database data-reader/data-writer roles and EXECUTE. The web process uses
+that restricted login. Secret values are committed only as SOPS ciphertext.
 
-Use the following read-only checks:
+The web application and database each use one replica with Recreate because
+their volumes are RWO. Upgrades briefly interrupt availability. Containers
+run without root or a service-account token and use read-only root filesystems
+with explicit writable volumes. All capabilities are dropped; SQL Server adds
+only `NET_BIND_SERVICE`, which Microsoft's executable declares as a required
+file capability. This is permitted by the restricted Pod Security Standard.
+
+SMTP and Google credentials are intentionally unconfigured. Personal recipe
+and brew-session workflows use Entra; email-based contact/newsletter/reset
+features require SMTP if wanted later. Turnstile is disabled for this private,
+authenticated instance; registration itself is blocked.
 
 ```bash
-kubectl -n openbrew get deployments,pods,services,pvc
 kubectl -n flux-system get kustomization apps-openbrew
-kubectl -n openbrew describe deployment openbrew
-kubectl -n openbrew describe deployment openbrew-db
+kubectl -n openbrew get pods,pvc,endpointslices
+kubectl -n openbrew logs deployment/openbrew -c prepare-runtime
+kubectl -n openbrew logs deployment/openbrew -c openbrew --since=10m
+kubectl -n openbrew logs deployment/openbrew -c oauth2-proxy --since=10m
 ```
 
-An HTTP readiness result does not prove that recipe read/write operations or Entra login work. Verify an assigned browser login and a non-destructive recipe listing after significant changes.
+Gatus checks proxy readiness and expects unauthenticated `/oauth2/auth` to
+return 401. Web readiness separately checks the database and active account.
+
+## Rollout and rollback
+
+Render Kustomize, validate schemas/Secret references, run the Kyverno gate,
+compile and test the adapter on the pinned image, and run admission dry runs.
+Merge the focused PR after checks pass; Flux reconciles `main`. Add only the
+proxied `openbrew.cooked.beer` CNAME pointing to
+`19dd24d6-5e63-4ba3-a23c-fbebc7312e3f.cfargotunnel.com` in Cloudflare DNS.
+
+Validate fresh Entra login, the native `sam` identity, recipe creation/save,
+unauthenticated denial, and both volumes' health. If readiness or sign-in
+fails, keep the route behind authentication and fix or revert the application
+change through Git. For a full removal, revert the hostname/Homepage/Gatus
+and Flux wiring in Git. Retained namespace/PVC resources must not be deleted
+as part of rollback. Do not remove Entra registration or stored recipe data
+while diagnosing authentication.
+
+Before the Entra client secret expires, add a replacement credential, update
+only `OAUTH2_PROXY_CLIENT_SECRET` through SOPS, roll out the web deployment,
+and test a fresh login before revoking the old credential. Changing the SQL
+runtime password requires updating the SQL login and its encrypted connection
+string together; initialization deliberately preserves an existing login.
+
+## Troubleshoot
 
 | Symptom | First investigation |
 | --- | --- |
@@ -76,6 +158,10 @@ An HTTP readiness result does not prove that recipe read/write operations or Ent
 | Database Pod cannot start | SQL image compatibility, PVC and memory headroom |
 | Recipe images missing | Media PVC, runtime mount path and file permissions |
 | Upgrade fails | Upstream/runtime compatibility, adapter compilation and migration logs |
+
+## Procedure provenance
+
+Consolidated from [openbrew-entra](https://github.com/RovxBot/homelab-infra/blob/4468df762841f1341d1e1061f25f0e0b29da67e0/docs/runbooks/openbrew-entra.md) under [documentation cleanup PR](https://github.com/RovxBot/homelab-infra/pull/2314). These immutable sources preserve the original observations and rollback context; this documentation edit performs no deployment or new runtime qualification.
 
 ## Related pages
 

@@ -22,7 +22,7 @@ The ADR's historical table may mention service exposures that later changed. Com
 
 The staged dual-overlay migration is complete. Cilium uses Geneve and the `10.245.0.0/16` Pod range; kube-proxy remains enabled. Flannel and temporary migration labels must not be recreated as routine troubleshooting. Cilium policy enforcement is still intentionally `never`, so NetworkPolicy resources do not currently enforce application isolation.
 
-The operational health gate belongs to the [Cilium primary operations runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/cilium-primary-operations.md), not a replay of the historical migration sequence.
+The operational health gate belongs to the [Cilium health gate](Cilium#health-gate), not a replay of the historical migration sequence.
 
 ### Decision 0003: Flux-owned namespace defaults
 

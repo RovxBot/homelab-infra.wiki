@@ -43,7 +43,7 @@ The node-specific call reports additional Longhorn replica/attachment load. Repl
 | Gitea runners / build toolchains | Drain active jobs and preserve runner registrations |
 | Stateful applications | Validate independent backup and application-specific restore path |
 
-Cilium remains the primary CNI using Geneve; kube-proxy remains enabled, and NetworkPolicy enforcement remains intentionally `never`. Never reactivate Flannel or historical dual-overlay migration steps as routine repair. Any Cilium upgrade must be validated against the [primary Cilium runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/cilium-primary-operations.md).
+Cilium remains the primary CNI using Geneve; kube-proxy remains enabled, and NetworkPolicy enforcement remains intentionally `never`. Never reactivate Flannel or historical dual-overlay migration steps as routine repair. Any Cilium upgrade must be validated against the [Cilium health gate](Cilium#health-gate).
 
 ## Node and storage maintenance
 
@@ -64,7 +64,7 @@ kubectl get nodes
 kubectl -n longhorn-system get volumes.longhorn.io
 ```
 
-Before upgrading Flux itself, consult the [bootstrap maintenance contract](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/flux-bootstrap-maintenance.md). Avoid uncontrolled controller digest changes and keep the reviewed recovery source available.
+Before upgrading Flux itself, consult the [Flux controller maintenance procedure](Flux-GitOps#controller-maintenance). Avoid uncontrolled controller digest changes and keep the reviewed recovery source available.
 
 ## After maintenance
 

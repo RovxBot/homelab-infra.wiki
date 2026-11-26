@@ -34,6 +34,61 @@ The [`Repo Checks`](https://github.com/RovxBot/homelab-infra/blob/main/.github/w
 
 The workflow separates check selection from application test execution so a unit-test failure is not misreported as an unrelated missing manifest result. Individual workflow failures still require reviewing the original step and logs.
 
+### Check selection and local policy validation
+
+`Repo Checks` selects relevant jobs once per PR. Validation runs on PR creation
+and new commits, with a full audit of `main` every Monday at 00:00 UTC and on
+manual dispatch. Validation is not repeated on every merge; the OCI plan and
+image-promotion workflows retain their operational triggers.
+
+| Changed files | Checks selected |
+| --- | --- |
+| Every PR | Secret scan, forbidden-file check and check-selection tests |
+| `apps/`, `infra/`, `clusters/`, `secrets/`, policy baseline or manifest validators | Flux/Kustomize renders, schema validation, Secret references and Kyverno baseline |
+| Workflows, workflow tests or YAML lint configuration | Actionlint, Dashboard approval tests, workflow YAML lint and Zizmor |
+| Terraform source, lockfiles, lint configuration or templates | Formatting, validation and TFLint for the affected Terraform roots |
+| Public-edge `Caddyfile` | Caddy configuration validation |
+| Operational shell scripts | Shell syntax validation |
+| `renovate.json` | Strict Renovate configuration validation |
+| CI workflow or check-selector changes; scheduled/manual audit | All of the above |
+
+Home Assistant changes also run the dedicated AirTouch regression workflow.
+GitGuardian remains an independent integration. The existing required check
+names (`repo-checks`, `actionlint`, `yamllint`, `gitleaks`, `validate`) are
+preserved. Unrelated jobs are skipped before allocating a runner, and the
+`repo-checks` gate fails if check selection or any selected check fails.
+
+When selected, manifest validation:
+
+- Renders the Flux entrypoint and every `apps/`, `infra/` and `clusters/` Kustomize root.
+- Validates rendered resources and detects unresolved Secret references.
+- Requires exact SHA-256 digests for generated Flux bootstrap controller images.
+- Runs the Kyverno baseline gate against the complete repository when manifests change.
+
+The Kyverno gate compares the repository against policies in `infra/kyverno/policies` and the reviewed debt baseline in `.github/kyverno-baseline.yaml`. New failures fail CI; resolved baseline entries must be removed rather than retained indefinitely.
+
+Run the policy gate locally without changing the accepted baseline:
+
+```bash
+python3 scripts/ci/kyverno_gate.py check \
+  --repo-root . \
+  --cluster-root clusters/home \
+  --baseline .github/kyverno-baseline.yaml \
+  --kyverno-bin /path/to/kyverno \
+  --work-dir .work/kyverno-gate
+```
+
+Only regenerate the baseline after reviewing each accepted exception:
+
+```bash
+python3 scripts/ci/kyverno_gate.py generate-baseline \
+  --repo-root . \
+  --cluster-root clusters/home \
+  --baseline .github/kyverno-baseline.yaml \
+  --kyverno-bin /path/to/kyverno \
+  --work-dir .work/kyverno-gate
+```
+
 ## Build and promotion workflows
 
 Not all workflows deploy software. They may build and smoke-test an immutable image, produce review evidence, or propose a manifest update.
@@ -86,6 +141,10 @@ flux get helmreleases -A
 | Flux differs from approved PR | Current GitRepository revision and Kustomization status |
 
 GitHub Actions logs and public PR artifacts must never contain live Kubernetes credentials, private Gitea findings or decrypted SOPS material.
+
+## Procedure provenance
+
+Consolidated from [README](https://github.com/RovxBot/homelab-infra/blob/4468df762841f1341d1e1061f25f0e0b29da67e0/README.md) under [documentation cleanup PR](https://github.com/RovxBot/homelab-infra/pull/2314). These immutable sources preserve the original observations and rollback context; this documentation edit performs no deployment or new runtime qualification.
 
 ## Related pages
 

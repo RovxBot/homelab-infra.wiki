@@ -58,6 +58,6 @@ GitHub is the source of desired state, even though the environment also hosts it
 - [Infrastructure repository](https://github.com/RovxBot/homelab-infra) — GitOps manifests, automation and current configuration.
 - [Cluster entry point](https://github.com/RovxBot/homelab-infra/tree/main/clusters/home) — Flux reconciliation graph.
 - [Architecture decisions](https://github.com/RovxBot/homelab-infra/tree/main/docs/decisions) — accepted constraints and trade-offs.
-- [Operations and evidence](https://github.com/RovxBot/homelab-infra/tree/main/docs) — dated qualification records and specialised implementation runbooks.
+- [Operations and evidence](https://github.com/RovxBot/homelab-infra/tree/main/docs) — retained specialised recovery procedures, code-local records and dated evidence; current component operations are maintained in this Wiki.
 
 The wiki is the maintained human-facing guide. Specific source files and dated evidence remain in the repositories; they should be linked, not copied into multiple wiki pages.

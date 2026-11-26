@@ -25,17 +25,88 @@ flowchart LR
 
 Cilium installs the primary CNI configuration. The standard CNI portmap plugin is chained for workloads that require narrow HostPort behaviour; this does not imply kube-proxy replacement or a broader HostPort migration.
 
-## Intentional configuration
+Cilium is the primary CNI for `cooked-k8s`. It uses Geneve on UDP `6081` and
+the `10.245.0.0/16` Pod CIDR. Talos has `cni: none`; Flannel, the temporary
+`CiliumNodeConfig` selector and migration labels are intentionally absent.
 
-- `kubeProxyReplacement: false` preserves the existing Service dataplane.
-- `policyEnforcementMode: never` prevents NetworkPolicy resources from enforcing pod traffic restrictions.
-- Talos supplies bpffs and cgroup mounts; Cilium uses the existing mounts.
-- Host legacy routing remains enabled for the current Talos DNS-forwarding design.
-- Hubble, L7 proxy, Envoy, and chart Prometheus integrations are disabled.
-- Agent updates allow only one unavailable node at a time; the Cilium operator uses two replicas.
+Talos supplies the existing bpffs and cgroup mounts; Cilium does not mount them itself. L7 proxy, Hubble, Envoy and chart Prometheus integrations are disabled. The operator uses two replicas.
 
-> [!IMPORTANT]
-> A namespace `default-deny` NetworkPolicy or a successfully reconciled policy is **not** evidence of live network isolation. Turning on enforcement requires a separately designed migration with positive application traffic tests.
+This is a steady-state runbook. Do not recreate the historical dual-overlay
+procedure, Flannel resources or migration labels.
+
+## Health gate
+
+Run this before CNI, Talos, Kubernetes, Longhorn or node-maintenance work. It
+is read-only and requires the normal Entra Kubernetes credential plus the
+local Talos recovery credential.
+
+```bash
+export KUBECONFIG="$HOME/.config/talos/cooked-k8s/kubeconfig-entra"
+export TALOSCONFIG="$HOME/.config/talos/cooked-k8s/talosconfig-entra"
+
+scripts/cilium-primary-health.sh
+```
+
+For a prospective maintenance node, include `--node <name>` to report its
+current Longhorn replica and attachment load. The command never cordons,
+drains, restarts or changes a node.
+
+The check fails closed if any node is not Ready, its Kubernetes Node or
+CiliumNode `InternalIP` is outside `192.168.1.0/24`, Cilium peer health is not
+complete, the Cilium CNI file is missing, a workload remains on a non-Cilium
+Pod CIDR, kube-proxy does not use Cilium's `10.245.0.0/16` ClusterCIDR,
+Flannel/migration resources remain, Longhorn is degraded, or Flux is not
+Ready.
+
+## Node address recovery
+
+Cilium adds a host-side `10.245.x.x` address. Kubelet must keep advertising the
+node's management LAN address to Kubernetes. If a node reports a Cilium address
+as its Kubernetes `InternalIP`:
+
+1. Stop node maintenance and run the health gate to establish the current
+   cluster state.
+2. Use the node's known LAN address from the non-secret Talos inventory; do
+   not derive it from the incorrect Kubernetes Node status.
+3. Apply that node's exact kubelet node-IP JSON patch from the private
+   `TalosConfigs` repository with a Talos dry run, then reboot only that node.
+   Keep a control plane cordoned during its repair and preserve etcd quorum.
+4. Require the health gate to pass before uncordoning or performing the next
+   maintenance step.
+
+Never manually patch Kubernetes Node status or CiliumNode objects. The Talos
+kubelet configuration is the source of the advertised address.
+
+## Deliberate boundaries
+
+- `policyEnforcementMode: never` is intentional. Do not enable `default` or
+  add generic default-deny policies until namespace-specific dependency rules
+  have been designed and tested.
+- Kube-proxy remains enabled. `cni.chainingMode: portmap` is intentional so
+  the WotLK auth/world listeners use narrow `hostPort` mappings; do not
+  enable Cilium's kube-proxy replacement merely to obtain HostPort support.
+- `rollOutCiliumPods: true` is intentional: a CNI ConfigMap change needs a
+  controlled agent restart to rewrite the generated conflist. The DaemonSet
+  `maxUnavailable: 1` setting is the rollout safety bound.
+- Keep `bpf.hostLegacyRouting: true` until the Talos host-DNS design has a
+  separate review.
+- Hubble, Envoy and Prometheus integrations remain disabled; use Gatus,
+  Upptime, focused logs, events, Talos and Longhorn for health diagnosis.
+- Cilium changes remain maintenance-window work. Validate Cilium peer health,
+  Flux and Longhorn after every change.
+
+## Follow-up: NetworkPolicy project
+
+Build policies incrementally by namespace: DNS, Cloudflared and Gatus first,
+then application-to-database/cache paths and each required egress route. Test
+each namespace in audit-compatible stages and document exceptions. Change
+global policy enforcement only after the complete policy set is proven.
+
+Kube-proxy must use `--cluster-cidr=10.245.0.0/16`, matching Cilium's
+workload range. Its Talos recovery patch and the guarded live DaemonSet rollout
+are maintained in the private `TalosConfigs` repository. Talos's separate
+legacy `10.244.0.0/16` Node-CIDR allocation setting is intentional and must
+not be changed as incidental Cilium cleanup.
 
 ## Integration boundaries
 
@@ -63,6 +134,10 @@ Expect the Cilium and kube-proxy DaemonSets to have Ready instances on all inten
 | Service traffic fails | kube-proxy and Service endpoints |
 | Volume attachment fails | Talos host iSCSI and Longhorn network dependencies |
 | NetworkPolicy appears ineffective | Intentional `policyEnforcementMode: never` |
+
+## Procedure provenance
+
+Consolidated from [cilium-primary-operations](https://github.com/RovxBot/homelab-infra/blob/4468df762841f1341d1e1061f25f0e0b29da67e0/docs/runbooks/cilium-primary-operations.md), [cilium-dual-overlay-migration](https://github.com/RovxBot/homelab-infra/blob/4468df762841f1341d1e1061f25f0e0b29da67e0/docs/runbooks/cilium-dual-overlay-migration.md) under [documentation cleanup PR](https://github.com/RovxBot/homelab-infra/pull/2314). These immutable sources preserve the original observations and rollback context; this documentation edit performs no deployment or new runtime qualification.
 
 ## Related pages
 
