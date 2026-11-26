@@ -34,14 +34,18 @@ The [`Repo Checks`](https://github.com/RovxBot/homelab-infra/blob/main/.github/w
 
 The workflow separates check selection from application test execution so a unit-test failure is not misreported as an unrelated missing manifest result. Individual workflow failures still require reviewing the original step and logs.
 
-### Batch 1 selection hardening — pending review and merge
+### Batch 1 selection hardening — merged and accepted
 
-[PR #2327](https://github.com/RovxBot/homelab-infra/pull/2327) implements the
-accepted [#2298 Batch 1 scope and local validation](https://github.com/RovxBot/homelab-infra/issues/2298).
-Hosted PR checks, independent review and merge remain pending; this is a
-locally qualified candidate, not an accepted change to `main`.
+[PR #2327](https://github.com/RovxBot/homelab-infra/pull/2327) merged on
+27 November 2026 at 10:01:26 ACDT as
+[`250ed6c8`](https://github.com/RovxBot/homelab-infra/commit/250ed6c8dd8e41c74279126bebfbce67228a28fd).
+The [independent acceptance record](https://github.com/RovxBot/homelab-infra/issues/2298#issuecomment-7205619520)
+confirms the qualified PR tree matches the merge tree, both hosted runs
+passed with 800 host tests, and CI source acceptance is complete. This is a
+CI-only change; the acceptance record leaves cluster revision convergence
+pending and makes no new workload acceptance claim.
 
-The candidate extracts `scripts/ci/run_selected_tests.py` and
+The change extracts `scripts/ci/run_selected_tests.py` and
 `scripts/ci/require_checks.py`. It validates all selection booleans, safe
 test-pattern lists, unit-suite consistency and the Terraform matrix before
 unit execution and again in the final aggregate, including skipped unit jobs.
@@ -54,6 +58,44 @@ full Repo Checks selection; existing routing is otherwise unchanged.
 Manifest and Kubescape jobs each install PyYAML 6.0.3 once, preserving the
 zstandard pin, Kyverno trust order and independent qualification. The PR
 retains all workflow entrypoints and required check names.
+
+### Batch 2 component selection — pending independent review and hosted CI
+
+[PR #2328](https://github.com/RovxBot/homelab-infra/pull/2328) for
+[#2298](https://github.com/RovxBot/homelab-infra/issues/2298) adds an
+[explicit reviewed-path map](https://github.com/RovxBot/homelab-infra/blob/e2172c5ea19c0b4ba2bf11f590fcee277f664c93/scripts/ci/detect_changes.py)
+in `scripts/ci/detect_changes.py`.
+It remains pending independent review, ordinary hosted PR checks and merge;
+the rules below describe the candidate, not accepted behaviour on `main`.
+The [local implementation evidence](https://github.com/RovxBot/homelab-infra/issues/2298#issuecomment-7205783519)
+records exact selected IDs, dependency consumers, local execution timings and
+815 host cases (814 passed, one existing skip), retaining all 800 baseline IDs
+and adding 15 selector regressions.
+
+| Candidate input | Script tests selected |
+| --- | --- |
+| Three reviewed Koito operational scripts or four existing Koito test files | Complete Koito suite (24 current test IDs) |
+| Nine reviewed Longhorn operational scripts, nine existing Longhorn test files or `scripts/tests/helpers/longhorn_retention.py` | Complete Longhorn suite (88 current test IDs) |
+| Multiple component inputs | Union of their suites; overlapping test IDs execute once |
+| Koito application/configuration changes | Koito suite and existing Gatus alert configuration tests |
+| Unknown/new Python, JSON or Go paths under `scripts/` | Full script suite (605 current test IDs) |
+| Shared, CI or security inputs previously selecting the full suite | Existing broad selection retained |
+| Scheduled/manual audits or selector/runner/aggregate changes | All host suites, retaining the 800 baseline IDs plus additive regressions |
+
+The exact map is deliberately bounded: new files do not inherit ownership
+from a Koito/Longhorn filename prefix. The complete Longhorn suite covers
+the engine → retention → retired-volume and engine → share-manager chains,
+the snapshot → idle-purge chain, and both consumers of the retention test
+helper. Shared image-reference helpers retain broad coverage.
+
+PR diffs retain both old and new paths. Known deletions keep the owner suite;
+invalid imports or empty discovery fail the existing runner. Renames across
+known components select both suites, and an unknown script side forces full
+fallback, including shell/extensionless destinations under `scripts/` and
+Python/Go/shell scripts moved outside `scripts/`.
+Existing manifest selection, Longhorn proposed-runtime-image qualification,
+security gates, non-script check flags and Batch 1 fail-closed protections
+remain unchanged. Batch 3 reference/ownership validation is outside this change.
 
 ### Check selection and local policy validation
 
