@@ -40,6 +40,18 @@ On **10 November 2026**, `github-dr/wowdecomp` became the writable **primary** r
 
 Gitea also hosts private development runners, Actions and a Gitea OAuth MCP endpoint at `https://git.cooked.beer/mcp`. This is **not** the Kubernetes Diagnostics MCP endpoint, which uses a separate application and service identity.
 
+### Historical mirror-only exercise
+
+The retained `ops/gitea/failover-exercise.py` requires an existing protected read-only pull mirror. Its unchanged default source, `wowdecomp`, is now the writable primary and is **ineligible**. The script checks `mirror: true` before creating its scratch target and again at the end; preserve that guard.
+
+Before any exercise, explicitly select an eligible source from the fixed `github-dr/wowdecomp` / `github-dr/wowdecomp15595` allowlist and pass its name with `--source`. Through a trusted localhost recovery connection, use the dedicated read-only source credential to confirm the exact repository identity, `mirror: true`, protected read-only role, permissions, accepted refs/default branch and required reference commit. `wowdecomp15595` is a frozen reference candidate, not a claim of fresh eligibility. Retain evidence privately and verify existing protection bundles and independent recovery points remain available.
+
+**If no eligible protected read-only mirror exists, or preflight cannot verify one, do not execute the exercise.** Do not re-enable mirroring, change source protection or promote a repository to make it eligible. A role-aware successor requires separate review.
+
+Writes belong only to a disposable `ci/dr-test-*` copy using a separate CI-owner credential; production sources receive only reads. Verify source roles and refs afterwards. The script's mirror checks do not compare refs. Optional generated CI workflows still fetch the fixed product/reference sources; `--source` does not retarget those checkouts. Review workflow inputs, read-only token access and runner labels separately, and inspect actual runs/artifacts. A scratch PR merge does not establish CI success or a fresh production restore. Preserve the independent backup, isolated restore and bootstrap requirements below.
+
+The detailed [mirror-only procedure at b35c0d70](https://github.com/RovxBot/homelab-infra/blob/b35c0d70f5dd54e86a6290875f765e30e2a9f640/docs/gitea/github-failover.md#safe-exercise) retains the explicit-source invocation and recovery gates, proposed in [documentation PR #2322](https://github.com/RovxBot/homelab-infra/pull/2322) under the accepted [batch 2 guidance](https://github.com/RovxBot/homelab-infra/issues/2296#issuecomment-7186068395). PR review and CI assessment remain pending. This documentation correction makes no script or production change and claims no new exercise or private repository inspection.
+
 ## Identity, storage and network
 
 The `Cooked Gitea` Entra app uses assigned users and application roles. Only the dedicated administrator role maps to Gitea administrative access. Existing account association requires authenticated linking; matching email alone is not proof of ownership. An independent local `recovery-admin` remains available through a local port-forward during identity-provider failure.

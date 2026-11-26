@@ -67,6 +67,8 @@ Use [[Longhorn]] and [[Backup and Recovery]] to select a completed remote recove
 
 The GitOps infrastructure source is GitHub, while active `wowdecomp` work is Gitea-primary. Preserve this difference. An independent Gitea bootstrap bundle contains tested inputs for bringing local development services back without treating GitHub imports as a source of current working history.
 
+The retained failover exercise is historical and mirror-only. Its default `wowdecomp` source is writable-primary and ineligible. Follow [Gitea's mirror-only exercise gates](Gitea#historical-mirror-only-exercise): explicitly select and verify a protected read-only mirror before any invocation, and do not execute the exercise if none is eligible. Keep all writes in disposable scratch targets and preserve production sources, protection bundles, independent backups and isolated restore gates. Do not re-enable imports or promote repositories for a drill; scratch success does not establish production recovery acceptance.
+
 ### Complete cluster loss
 
 Recover trusted Talos and etcd state, then CNI/API/Flux, storage, applications and independent monitoring in that order as far as the scenario permits. A full end-to-end complete-cluster-loss drill and guaranteed RTO are **not established by the presence of periodic backups**. Treat untested steps as acceptance gaps, not assumed capabilities.
@@ -87,5 +89,5 @@ Recover trusted Talos and etcd state, then CNI/API/Flux, storage, applications a
 
 - [[Backup and Recovery]] · [[SOPS and Secrets]] · [[Talos Linux]] · [[Flux GitOps]]
 - [[Longhorn]] · [[Gitea]] · [[WireGuard]] · [[Monitoring and Alerts]]
-- [Gitea independent bootstrap procedure](https://github.com/RovxBot/homelab-infra/blob/main/docs/gitea/github-failover.md).
+- [Gitea independent bootstrap procedure](https://github.com/RovxBot/homelab-infra/blob/main/docs/gitea/github-failover.md#infrastructure-bootstrap-without-github).
 - [Gitea isolated restore verification](https://github.com/RovxBot/homelab-infra/blob/main/docs/gitea/backup-restore.md).
