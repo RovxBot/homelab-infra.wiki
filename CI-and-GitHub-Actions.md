@@ -34,6 +34,27 @@ The [`Repo Checks`](https://github.com/RovxBot/homelab-infra/blob/main/.github/w
 
 The workflow separates check selection from application test execution so a unit-test failure is not misreported as an unrelated missing manifest result. Individual workflow failures still require reviewing the original step and logs.
 
+### Batch 1 selection hardening — pending review and merge
+
+[PR #2327](https://github.com/RovxBot/homelab-infra/pull/2327) implements the
+accepted [#2298 Batch 1 scope and local validation](https://github.com/RovxBot/homelab-infra/issues/2298).
+Hosted PR checks, independent review and merge remain pending; this is a
+locally qualified candidate, not an accepted change to `main`.
+
+The candidate extracts `scripts/ci/run_selected_tests.py` and
+`scripts/ci/require_checks.py`. It validates all selection booleans, safe
+test-pattern lists, unit-suite consistency and the Terraform matrix before
+unit execution and again in the final aggregate, including skipped unit jobs.
+The unit runner requires nonzero discovery for each selected pattern and
+CI/Gitea suite, and runs overlapping test IDs once. The aggregate uses a
+pinned checkout with persisted credentials disabled and relies on the
+successful selected unit job for discovery/execution evidence. Original
+named-step diagnostics remain available. These helpers and their tests force
+full Repo Checks selection; existing routing is otherwise unchanged.
+Manifest and Kubescape jobs each install PyYAML 6.0.3 once, preserving the
+zstandard pin, Kyverno trust order and independent qualification. The PR
+retains all workflow entrypoints and required check names.
+
 ### Check selection and local policy validation
 
 `Repo Checks` selects relevant jobs once per PR. Validation runs on PR creation
@@ -43,7 +64,7 @@ image-promotion workflows retain their operational triggers.
 
 | Changed files | Checks selected |
 | --- | --- |
-| Every PR | Secret scan, forbidden-file check and check-selection tests |
+| Every PR | Secret scan, forbidden-file check and Kyverno release detection |
 | `apps/`, `infra/`, `clusters/`, `secrets/`, policy baseline or manifest validators | Flux/Kustomize renders, schema validation, Secret references and Kyverno baseline |
 | Workflows, workflow tests or YAML lint configuration | Actionlint, Dashboard approval tests, workflow YAML lint and Zizmor |
 | Terraform source, lockfiles, lint configuration or templates | Formatting, validation and TFLint for the affected Terraform roots |
