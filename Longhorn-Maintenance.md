@@ -37,7 +37,7 @@ The health script is read-only. It incorporates the primary-CNI, node-address, F
 | Task | Supported entry point | Mandatory distinction |
 | --- | --- | --- |
 | Engine image convergence | [Engine upgrade runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/longhorn-engine-upgrades.md) | Managers first, then one volume engine at a time |
-| Pre-upgrade recovery capture | [Volume backup runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/longhorn-volume-backups.md) | Ready system archive **and** fresh completed volume backups |
+| Pre/post-upgrade recovery capture | [Volume backup runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/longhorn-volume-backups.md) | Reviewed unique name and phase/version labels; server-side dry-run; Ready archive, fresh volume backups and isolated restore verification |
 | Snapshot history cleanup | [Local retention runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/longhorn-snapshot-retention.md) | Keep two local points; protect CSI references |
 | Idle or incomplete purge | [Snapshot purge runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/longhorn-idle-snapshot-purge.md) | Diagnose native purge state; do not delete replica files |
 | Empty disk identity mismatch | [Empty-disk identity runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/longhorn-empty-disk-identity.md) | Only for independently confirmed empty disks |
@@ -45,6 +45,14 @@ The health script is read-only. It incorporates the primary-CNI, node-address, F
 | RWX export refresh | [Share-manager runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/longhorn-share-manager-refresh.md) | One NFS export at a time; validate client mounts |
 | CSI snapshot API | [Snapshot API runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/longhorn-csi-snapshot-api.md) | Retain snapshot content and protect CRDs |
 | Remote backup history | [Retention runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/longhorn-latest-backup-retention.md) | Native deletion only after recovery-point gates |
+
+### Manual recovery captures
+
+**Pending merge:** [PR #2321](https://github.com/RovxBot/homelab-infra/pull/2321) implements batch 1 of [#2296](https://github.com/RovxBot/homelab-infra/issues/2296), replacing the two fixed-date pre/post-upgrade examples with one reusable, manually reviewed procedure in the existing backup runbook. See the [proposed procedure at `64482e0d`](https://github.com/RovxBot/homelab-infra/blob/64482e0d74f130ca7899054e9b34321937a498d7/docs/runbooks/longhorn-volume-backups.md) and the PR's retained static validation: 88 Longhorn regression tests passed, reverse references checked, and Longhorn/node-disk/Flux renders byte-identical. Until merge, the `main` runbook remains the published procedure; hosted CI was not awaited, and no new live backup or restore acceptance is claimed.
+
+The replacement retains `volumeBackupPolicy: always`, a new phase/UTC/suffix name for each capture, explicit pre/post purpose and expected-version labels, and server-side dry-run before deliberate creation. Pre-maintenance capture requires healthy three-replica placement, an available backup target, source snapshots after capture start and within 24 hours, and isolated Gatus/SQLite restore verification with original claims preserved. Post-upgrade capture additionally requires manager, engine, replica and all RWX export convergence to the reviewed target version with healthy original applications and claims.
+
+The original [pre-upgrade](https://github.com/RovxBot/homelab-infra/blob/844e457dec2c5929cc4b164916dd6794d2f15eaf/ops/longhorn/pre-upgrade-system-backup.yaml) and [post-upgrade](https://github.com/RovxBot/homelab-infra/blob/844e457dec2c5929cc4b164916dd6794d2f15eaf/ops/longhorn/post-upgrade-system-backup.yaml) manifests remain in immutable Git history. Historical completion of those captures and restore gates is **unverified**. Reverting the source consolidation does not require replaying old names or changing live backups, archives or retention. The separate [credential-verification manifest](https://github.com/RovxBot/homelab-infra/blob/main/ops/longhorn/credential-verification-system-backup.yaml) retains `volumeBackupPolicy: disabled` for its metadata-only purpose; it cannot satisfy data-inclusive maintenance gates.
 
 ### Engine upgrade sequence
 

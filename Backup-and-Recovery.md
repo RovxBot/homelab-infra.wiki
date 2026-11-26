@@ -30,6 +30,8 @@ These are scheduling intervals, not guarantees that an up-to-date, usable recove
 
 The weekly SystemBackup is configured with `volume-backup-policy: always`, then the protected retention worker verifies completion and associated volume data before retiring historical backups. Retired volumes retain their latest remote recovery point until explicit authorisation.
 
+For manually reviewed pre/post-maintenance captures, follow the [Longhorn backup runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/longhorn-volume-backups.md). The [pending consolidation](Longhorn-Maintenance#manual-recovery-captures) replaces fixed-date examples with a reusable procedure and preserves unique names, phase/version labels, server-side dry-run, healthy replicas, backup freshness and isolated restore verification. Original manifest links remain immutable history with completion unverified. Credential verification remains a separate metadata-only check with `volumeBackupPolicy: disabled`.
+
 The backup represents live volume state. An application with transactional requirements may need database log recovery or an application-specific export. The existing isolated Gatus/SQLite restoration test is evidence for that **particular** snapshot, not every workload.
 
 ## Immich recovery

@@ -53,6 +53,8 @@ Longhorn changes need independent storage gates. For guarded engine upgrades the
 
 Read the [Longhorn engine upgrade runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/longhorn-engine-upgrades.md) and [pre-maintenance backup runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/longhorn-volume-backups.md) before initiating changes.
 
+The [pending pre/post-upgrade backup consolidation](Longhorn-Maintenance#manual-recovery-captures) provides the proposed reusable manual capture procedure and immutable original examples. Require the pre-maintenance recovery gates before changes and full version/process/RWX convergence before a post-upgrade capture; historical examples do not establish completed backups or restores.
+
 ## Changes managed through GitOps
 
 Use a reviewed PR for Flux-owned resources. After merge, verify the intended Git revision and the relevant HelmRelease/Kustomization conditions. A live `kubectl patch` that is overwritten by Flux is not a durable fix and can interfere with controlled recovery.
