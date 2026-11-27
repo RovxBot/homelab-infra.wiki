@@ -151,7 +151,7 @@ Secret handling deliberately separates two checks:
 | Check | Resolution and existing exceptions |
 | --- | --- |
 | Legacy bootstrap `check_secret_refs.py .work/rendered.yaml` | Preserves the existing name-based allowlist: `flux-system`, `sops-age`, `wireguard-client-conf`. Preserves the legacy fallback where an unnamespaced Secret declaration can satisfy a reference in any namespace. This fallback was used zero times in the baseline production scan. |
-| Candidate combined production check | Uses effective namespace/name pairs across owners, with explicit namespaces on supported reference objects taking priority. An omitted Secret namespace resolves to `default`; there is no global name-only fallback for ordinary references. It retains exactly the same existing three-name allowlist, with no additions. |
+| Candidate combined production check | Uses effective namespace/name pairs across owners, with explicit namespaces honored only for supported PersistentVolume CSI SecretReference fields. Local Pod env/envFrom and inline CSI references resolve locally even if malformed source supplies a namespace field. An omitted Secret namespace resolves to `default`; there is no global name-only fallback for ordinary references. It retains exactly the same existing three-name allowlist, with no additions. |
 
 The combined scan inspects known reference shapes, including Secret key/ref/name,
 image pull, CSI, Helm values-from and Flux substitution references. Arbitrary
@@ -161,13 +161,25 @@ are printed, decrypted or exported in the receipt. The candidate narrows Kyverno
 failure artifacts to payload-free summary counts and render paths, excluding
 resource YAML and CLI output.
 
-Repo Checks selects manifest validation for retained acceptance changes;
-Kubescape's path filter also covers those inputs. New validation helpers/tests
-force full Repo Checks selection. Positive, deletion-only, rename, base-only,
+Repo Checks selects manifest validation for recognized root filenames anywhere
+in the repository, and for changed inputs beneath roots in the PR merge-base
+and head trees. This covers later input changes outside the original selector
+prefixes; target-branch-only roots and unrelated sibling paths do not broaden
+selection. No dependency parsing or unrelated full-check fallback is added.
+Kubescape's path filter still covers retained acceptance inputs. New validation
+helpers/tests force full Repo Checks selection. Positive, deletion-only, rename, base-only,
 unrelated-path and scheduled/manual selection controls pass locally, preserving
 Batch 1/2 fail-closed protections. Scheduled/manual selection was tested through
-the selector CLI, without dispatching a workflow. Production acceptance and
-hosted CI remain pending; no live mutation, build, dependency upgrade or
+the selector CLI, without dispatching a workflow.
+
+The [independent review](https://github.com/RovxBot/homelab-infra/pull/2329#issuecomment-7206272454)
+confirmed hosted Repo Checks and Kubescape passed all 863 host tests at initial
+head `485293fc`, and requested two bounded corrections before merge.
+The corrections retain all 863 IDs and add 15 controls (878 total); the affected
+235-case CI suite passes locally. All 65 roots and all 28 owner/document hashes
+remain unchanged. The updated [versioned receipt](https://github.com/RovxBot/homelab-infra/blob/d925ee73df2646ee38742c0fd24ab301796da2f4/docs/ci/evidence/2298-batch3.json)
+records the correction checks. Hosted CI for the corrected head and independent
+acceptance remain pending; no live mutation, build, dependency upgrade or
 Batch 4/5 work was performed.
 
 ### Check selection and local policy validation
