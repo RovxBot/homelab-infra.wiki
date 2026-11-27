@@ -59,20 +59,24 @@ Manifest and Kubescape jobs each install PyYAML 6.0.3 once, preserving the
 zstandard pin, Kyverno trust order and independent qualification. The PR
 retains all workflow entrypoints and required check names.
 
-### Batch 2 component selection — pending independent review and hosted CI
+### Batch 2 component selection — merged and accepted
 
-[PR #2328](https://github.com/RovxBot/homelab-infra/pull/2328) for
-[#2298](https://github.com/RovxBot/homelab-infra/issues/2298) adds an
-[explicit reviewed-path map](https://github.com/RovxBot/homelab-infra/blob/e2172c5ea19c0b4ba2bf11f590fcee277f664c93/scripts/ci/detect_changes.py)
-in `scripts/ci/detect_changes.py`.
-It remains pending independent review, ordinary hosted PR checks and merge;
-the rules below describe the candidate, not accepted behaviour on `main`.
-The [local implementation evidence](https://github.com/RovxBot/homelab-infra/issues/2298#issuecomment-7205783519)
-records exact selected IDs, dependency consumers, local execution timings and
-815 host cases (814 passed, one existing skip), retaining all 800 baseline IDs
-and adding 15 selector regressions.
+[PR #2328](https://github.com/RovxBot/homelab-infra/pull/2328) merged on
+27 November 2026 at 10:24:14 ACDT as
+[`2347f78f`](https://github.com/RovxBot/homelab-infra/commit/2347f78fac89d749a55a4a36465ffdfb17918eea).
+The [independent acceptance record](https://github.com/RovxBot/homelab-infra/issues/2298#issuecomment-7205987769)
+confirms its tree matches accepted head `74ee18a4`, all 818 host tests in hosted CI
+were OK and the required aggregate passed. CI-only source acceptance is
+complete; the bounded live snapshot still left revision convergence pending.
+This does not claim new workload acceptance.
 
-| Candidate input | Script tests selected |
+The accepted [reviewed-path map](https://github.com/RovxBot/homelab-infra/blob/2347f78fac89d749a55a4a36465ffdfb17918eea/scripts/ci/detect_changes.py)
+selects complete component suites. The earlier
+[implementation evidence](https://github.com/RovxBot/homelab-infra/issues/2298#issuecomment-7205783519)
+retains selected IDs, dependency consumers and local timings; the later
+acceptance record above is authoritative for the final 818-test receipt.
+
+| Reviewed input | Script tests selected |
 | --- | --- |
 | Three reviewed Koito operational scripts or four existing Koito test files | Complete Koito suite (24 current test IDs) |
 | Nine reviewed Longhorn operational scripts, nine existing Longhorn test files or `scripts/tests/helpers/longhorn_retention.py` | Complete Longhorn suite (88 current test IDs) |
@@ -80,7 +84,7 @@ and adding 15 selector regressions.
 | Koito application/configuration changes | Koito suite and existing Gatus alert configuration tests |
 | Unknown/new Python, JSON or Go paths under `scripts/` | Full script suite (605 current test IDs) |
 | Shared, CI or security inputs previously selecting the full suite | Existing broad selection retained |
-| Scheduled/manual audits or selector/runner/aggregate changes | All host suites, retaining the 800 baseline IDs plus additive regressions |
+| Scheduled/manual audits or selector/runner/aggregate changes | All host suites, retaining the 818 accepted IDs plus future additions |
 
 The exact map is deliberately bounded: new files do not inherit ownership
 from a Koito/Longhorn filename prefix. The complete Longhorn suite covers
@@ -95,7 +99,76 @@ fallback, including shell/extensionless destinations under `scripts/` and
 Python/Go/shell scripts moved outside `scripts/`.
 Existing manifest selection, Longhorn proposed-runtime-image qualification,
 security gates, non-script check flags and Batch 1 fail-closed protections
-remain unchanged. Batch 3 reference/ownership validation is outside this change.
+remain unchanged by Batch 2.
+
+### Batch 3 combined references and root coverage — pending
+
+[PR #2329](https://github.com/RovxBot/homelab-infra/pull/2329) implements only
+the approved Batch 3 scope for [#2298](https://github.com/RovxBot/homelab-infra/issues/2298).
+It remains pending ordinary hosted PR checks, independent ChatGPT acceptance
+and merge. The following describes the candidate, not deployed or accepted
+behaviour on `main`.
+
+The [versioned local receipt](https://github.com/RovxBot/homelab-infra/blob/485293fc93bf242f67d7066c1d79c983e290e691/docs/ci/evidence/2298-batch3.json)
+records all 65 root paths, 28 Flux owners, 20 dependency edges and
+569 owner/resource entries representing 568 distinct identities. All 28
+owner/document hashes match the accepted baseline. These numbers are dated
+receipts, not quotas preventing future additions. All 818 existing host test
+IDs are preserved; 45 new tests bring discovery to 863. The affected CI suite
+passed 220 cases locally. The unchanged 605 script and 38 Gitea cases were
+discovered and preserved, not rerun for this candidate.
+
+`check_production_graph.py` renders every Git-discovered source root in memory,
+including `secrets` and all three retained
+`ops/security-collector/acceptance{,/base,/trigger}` roots. It recognizes
+`kustomization.yaml`, `kustomization.yml` and `Kustomization`. Missing discovery,
+required retained inputs, failed renders, empty output, duplicate YAML keys and
+invalid resource documents fail closed. Deliberate negative fixtures receive
+render coverage and remain outside the production graph; this does not deploy
+or require admission success for them.
+
+Production discovery follows rendered Flux declarations from `clusters/home`,
+retains the bootstrap self-owner and each resource occurrence, and shares only
+per-invocation in-memory renders. The independent namespace and Kyverno checks
+retain their own renders. The local receipt demonstrates equivalence to the
+baseline owner documents; there is no persistent render cache. Unknown Flux
+sources or controller transformations require qualification rather than an
+optimistic source-only approximation.
+
+Ownership identities use API group, kind, effective namespace and name. Scope
+comes from explicit Kubernetes API contracts, rendered CRDs or reviewed
+Helm-installed CRD contracts; unknown/conflicting scopes fail closed. A Flux
+`targetNamespace` overrides a namespaced document's namespace, otherwise the
+document namespace or Kubernetes `default` applies. Duplicate occurrences,
+conflicting desired documents and unexpected multiple owners fail. Only
+identical `Namespace/wotlk` with exactly `flux-system/infrastructure` and
+`flux-system/apps-wotlk` is accepted; missing/extra owners or differing
+Namespace content fail. No ownership, inventory or Namespace label changes
+are part of this PR.
+
+Secret handling deliberately separates two checks:
+
+| Check | Resolution and existing exceptions |
+| --- | --- |
+| Legacy bootstrap `check_secret_refs.py .work/rendered.yaml` | Preserves the existing name-based allowlist: `flux-system`, `sops-age`, `wireguard-client-conf`. Preserves the legacy fallback where an unnamespaced Secret declaration can satisfy a reference in any namespace. This fallback was used zero times in the baseline production scan. |
+| Candidate combined production check | Uses effective namespace/name pairs across owners, with explicit namespaces on supported reference objects taking priority. An omitted Secret namespace resolves to `default`; there is no global name-only fallback for ordinary references. It retains exactly the same existing three-name allowlist, with no additions. |
+
+The combined scan inspects known reference shapes, including Secret key/ref/name,
+image pull, CSI, Helm values-from and Flux substitution references. Arbitrary
+chart-specific keys and controller-generated resources are outside its source
+graph coverage. Secret payloads are opaque to both scanners; no Secret values
+are printed, decrypted or exported in the receipt. The candidate narrows Kyverno
+failure artifacts to payload-free summary counts and render paths, excluding
+resource YAML and CLI output.
+
+Repo Checks selects manifest validation for retained acceptance changes;
+Kubescape's path filter also covers those inputs. New validation helpers/tests
+force full Repo Checks selection. Positive, deletion-only, rename, base-only,
+unrelated-path and scheduled/manual selection controls pass locally, preserving
+Batch 1/2 fail-closed protections. Scheduled/manual selection was tested through
+the selector CLI, without dispatching a workflow. Production acceptance and
+hosted CI remain pending; no live mutation, build, dependency upgrade or
+Batch 4/5 work was performed.
 
 ### Check selection and local policy validation
 
