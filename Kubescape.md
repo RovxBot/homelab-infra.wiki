@@ -4,6 +4,12 @@
 
 Kubescape assesses selected Kubernetes workloads for security posture and image vulnerabilities and hosts a tightly bounded runtime-detection canary. It complements, rather than replaces, PSA and Kyverno admission policy. Assessment health and evidence freshness feed Gatus; the platform does not automatically remediate findings.
 
+## Pending application retirement
+
+[PR #2330](https://github.com/RovxBot/homelab-infra/pull/2330) removes only the retired OpenBrew namespace and identities from active scanner/runtime scope, admission contracts, receiver inventory/projection and publisher expectations. The candidate retains 47 posture workloads, 11 CVE workloads and 13 runtime publisher workloads. All other workload coverage, freshness gates, node scope, privileges and shared receiver state are preserved; historical incidents remain private evidence rather than being deleted as resolved vulnerabilities.
+
+The [retirement issue](https://github.com/RovxBot/homelab-infra/issues/2299) owns the exact inventories and reviewed post-merge sequence. A current-scope refresh and successful assessment/publisher evidence are required after Flux rollout; local tests are not unattended production acceptance. Do not delete the protected namespace before its cross-owner receiver Role/RoleBinding have been pruned. Rollout and cleanup remain pending.
+
 ## What is deployed
 
 | Capability | Current design |

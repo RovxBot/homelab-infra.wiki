@@ -22,19 +22,19 @@ The tunnel config is file-based and ordered. Route-specific paths such as the Gi
 | --- | --- |
 | `git.cooked.beer` | Gitea, with more-specific MCP routes |
 | `vault.cooked.beer` | Vaultwarden |
-| `openbrew.cooked.beer` | OpenBrew |
 | `stirling.cooked.beer` | Stirling PDF |
 | `homepage.cooked.beer` | Homepage and assets |
 | `home.cooked.beer` | Home Assistant |
 
 Other routes include media management tools, Memos, Koito, Invoice Ninja, Wger and BirdNET-Go. The complete host and path inventory lives in [infra/cloudflared/config.yaml](https://github.com/RovxBot/homelab-infra/blob/main/infra/cloudflared/config.yaml). The final unmatched ingress rule returns HTTP 404.
 
+OpenBrew route retirement is proposed in [PR #2330](https://github.com/RovxBot/homelab-infra/pull/2330). Removal of `openbrew.cooked.beer` from authoritative Cloudflare DNS requires confirmation of the exact dedicated record after rollout acceptance. The shared tunnel and every other route remain in service; DNS deletion is not claimed.
+
 ## Authentication is separate from tunnelling
 
 Cloudflare Tunnel transports traffic; it does **not** guarantee identity or authorisation. Selected administrative routes use Cloudflare Access, while other applications rely on native Entra OIDC, proxy-based OIDC or their own login mechanisms.
 
 - Gitea, Vaultwarden and Stirling PDF have application-level Entra integrations.
-- OpenBrew uses OAuth2 Proxy and an application adapter.
 - Some media application clients require direct native authentication rather than a Cloudflare Access browser prompt.
 - The Kubernetes Diagnostics MCP and Gitea MCP require their own OAuth flows.
 

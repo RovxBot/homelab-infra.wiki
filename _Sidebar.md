@@ -51,7 +51,6 @@
 - [[Vaultwarden]]
 - [[Media Stack]]
 - [[BirdNET-Go]]
-- [[OpenBrew]]
 - [[Stirling PDF]]
 - [[Koito]]
 - [[AzerothCore WotLK]]

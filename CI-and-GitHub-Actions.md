@@ -101,13 +101,12 @@ Existing manifest selection, Longhorn proposed-runtime-image qualification,
 security gates, non-script check flags and Batch 1 fail-closed protections
 remain unchanged by Batch 2.
 
-### Batch 3 combined references and root coverage — pending
+### Batch 3 combined references and root coverage — accepted
 
 [PR #2329](https://github.com/RovxBot/homelab-infra/pull/2329) implements only
 the approved Batch 3 scope for [#2298](https://github.com/RovxBot/homelab-infra/issues/2298).
-It remains pending ordinary hosted PR checks, independent ChatGPT acceptance
-and merge. The following describes the candidate, not deployed or accepted
-behaviour on `main`.
+It merged on 27 November 2026 as `1c6123472e4bad4f1024c560f6b36843cdb76300`.
+The [accepted Batch 3 checkpoint](https://github.com/RovxBot/homelab-infra/issues/2298#issuecomment-7206432424) records corrected hosted checks and independent acceptance; [live convergence](https://github.com/RovxBot/homelab-infra/issues/2298#issuecomment-7206458249) was subsequently verified. The counts below describe that dated pre-retirement baseline.
 
 The [versioned local receipt](https://github.com/RovxBot/homelab-infra/blob/485293fc93bf242f67d7066c1d79c983e290e691/docs/ci/evidence/2298-batch3.json)
 records all 65 root paths, 28 Flux owners, 20 dependency edges and
@@ -178,9 +177,15 @@ head `485293fc`, and requested two bounded corrections before merge.
 The corrections retain all 863 IDs and add 15 controls (878 total); the affected
 235-case CI suite passes locally. All 65 roots and all 28 owner/document hashes
 remain unchanged. The updated [versioned receipt](https://github.com/RovxBot/homelab-infra/blob/d925ee73df2646ee38742c0fd24ab301796da2f4/docs/ci/evidence/2298-batch3.json)
-records the correction checks. Hosted CI for the corrected head and independent
-acceptance remain pending; no live mutation, build, dependency upgrade or
-Batch 4/5 work was performed.
+records the correction checks. The corrected head passed hosted runs [45916125666](https://github.com/RovxBot/homelab-infra/actions/runs/45916125666) and [45916125630](https://github.com/RovxBot/homelab-infra/actions/runs/45916125630), with all 878 host tests confirmed in the accepted checkpoint. Batch 3 performed no application deployment, image build, dependency upgrade or Batch 4/5 work.
+
+### Batch 4 authentication integration — superseded by permanent retirement
+
+The maintainer [cancelled Batch 4](https://github.com/RovxBot/homelab-infra/issues/2298#issuecomment-7206458249) on 27 November 2026. OpenBrew is being permanently decommissioned through [#2299](https://github.com/RovxBot/homelab-infra/issues/2299) and [PR #2330](https://github.com/RovxBot/homelab-infra/pull/2330). Its planned runtime qualification, `openbrew_auth` selector, job and aggregate integration were **not implemented**. Batch 5 remains independent.
+
+The candidate intentionally removes the six application-only assertions in `apps/openbrew/tests/EntraSsoTests.cs` with the application. They were outside the 878 existing Python host test IDs; retirement does not claim they ran or passed. All 878 shared IDs are preserved and three retirement controls bring discovery to 881. The generic identity-image Renovate regression remains, using a synthetic path. Existing required checks, shared security release qualification and fail-closed behavior remain.
+
+Local validation and the [exact dependency/resource receipt](https://github.com/RovxBot/homelab-infra/blob/e933c64d23117fe88bf7cb76a5a6a193cf52ee5b/docs/ci/evidence/2299-openbrew-decommission.json) are attached to the PR. Hosted PR checks and receiver-image publication/runtime qualification, independent review, merge, Flux rollout and maintainer storage/external cleanup are pending. No live deletion or hosted CI polling was performed during preparation. Historical qualification receipts and Git history are retained.
 
 ### Check selection and local policy validation
 

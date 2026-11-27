@@ -89,9 +89,11 @@ For the most predictable maintenance cycle, review and merge the current weekly 
 
 ### Immutable output and lookup ownership
 
-Pipeline-produced digests are promoted by their owning workflow, including Gitea toolchain/backup, wowdecomp toolchain, Kubernetes MCP, MoP, WotLK, registration and OpenBrew database images. Gitea toolchain changes must coordinate runner/admission configuration, backup jobs and restore tools. Cilium OCI maintenance remains separate; generated Flux bootstrap YAML is excluded and digest-checked. Gitea rootless tag/digest updates use their atomic regex manager; the Terraform image regex retains its own scope.
+Pipeline-produced digests are promoted by their owning workflow, including Gitea toolchain/backup, wowdecomp toolchain, Kubernetes MCP, MoP, WotLK and registration images. Gitea toolchain changes must coordinate runner/admission configuration, backup jobs and restore tools. Cilium OCI maintenance remains separate; generated Flux bootstrap YAML is excluded and digest-checked. Gitea rootless tag/digest updates use their atomic regex manager; the Terraform image regex retains its own scope.
 
 Do not add floating `latest` tags to suppress lookup failures. A missing tag, failed token challenge and edge/WAF rejection are different failures. Inspect the exact hosted lookup request/status before changing authentication. A 401 needs token-challenge/package-access investigation; an edge 403 needs proxy/WAF investigation. If private upstream tracking is deliberately restored, use a narrowly scoped hosted package-read credential; never commit it or revive the retired Actions Renovate PAT.
+
+The dedicated OpenBrew SQL mirror output and its Renovate entry are proposed for removal in [PR #2330](https://github.com/RovxBot/homelab-infra/pull/2330), following permanent application retirement. Generic identity-image review and database-major migration protections remain. No dependency upgrade or replacement image lookup is needed for retirement.
 
 ### Local validation
 

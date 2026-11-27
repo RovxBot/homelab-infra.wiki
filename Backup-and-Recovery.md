@@ -4,6 +4,12 @@
 
 Off-site recovery for `cooked-k8s` combines Longhorn volume backups, application-specific Restic repositories and independently encrypted recovery material. These are distinct from local Longhorn replicas, declarative GitOps configuration and short-lived snapshots.
 
+## Pending dedicated application retirement
+
+OpenBrew permanent retirement is approved; execution remains gated by review and acceptance of [PR #2330](https://github.com/RovxBot/homelab-infra/pull/2330). The [#2299 inventory and procedure](https://github.com/RovxBot/homelab-infra/issues/2299) identifies only the dedicated 20 GiB database and 5 GiB media volumes and their backup history. Protected PVCs and namespace are not removed during PR preparation. Require exact UID/ownership checks and no remaining workload, attachment, snapshot, clone or restore consumer before maintainer deletion.
+
+Shared B2 buckets, shared backup blocks, unrelated recovery points and all cluster-wide SystemBackups are preserved. Native `Backup` objects named `system-backup-*` are volume recovery points, distinct from cluster-wide `SystemBackup` archives. Preserved archives may still describe the retired namespace; any later restore must review and exclude retired identities before replay. The existing retention helper preserves a latest recovery point and is not authorization to purge all application history. No permanent deletion or recovery acceptance is claimed here.
+
 ## Recovery layers
 
 | Layer | Protects against | Does not by itself prove |

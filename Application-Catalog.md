@@ -7,6 +7,8 @@ The application catalog is a starting point for services deployed to `cooked-k8s
 > [!NOTE]
 > A catalog entry means the service is declared in the GitOps repository; it is not a live uptime guarantee. Use [[Monitoring and Alerts]] and Kubernetes status for current health.
 
+OpenBrew is retired from the maintained catalog by the [maintainer decision](https://github.com/RovxBot/homelab-infra/issues/2299#issuecomment-7206458691). [PR #2330](https://github.com/RovxBot/homelab-infra/pull/2330) proposes the repository and deployment removal. Cluster rollout, permanent storage deletion and external cleanup remain pending; catalog removal does not claim those gates have passed. The former application page is preserved in Wiki Git history.
+
 ## Personal and productivity services
 
 | Application | Namespace | Purpose / access |
@@ -15,7 +17,6 @@ The application catalog is a starting point for services deployed to `cooked-k8s
 | [[Vaultwarden]] | `security` | Encrypted password vault; Entra-integrated authentication |
 | Home Assistant | `home-assistant` | Home automation, dashboards and local integrations |
 | [[Stirling PDF]] | `stirling-pdf` | PDF conversion and processing; Entra OIDC |
-| [[OpenBrew]] | `openbrew` | Brewing recipes and sessions; OAuth2 Proxy / Entra |
 | [[Memos]] | `memos` | Notes and writing |
 | [[Wger]] | `wger` | Fitness and activity management |
 | [[Invoice Ninja]] | `invoiceninja` | Invoicing and business records |

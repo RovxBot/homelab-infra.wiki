@@ -12,7 +12,6 @@ Microsoft Entra ID is the current OpenID Connect identity provider for normal Ku
 | Gitea | Native OIDC with application and repository permissions |
 | Vaultwarden | Native OIDC; encryption still uses vault credentials |
 | Stirling PDF | Native OIDC and application roles |
-| OpenBrew | OAuth2 Proxy and explicit identity mapping |
 | Kubernetes Diagnostics MCP | Dedicated OAuth client, scoped to diagnostics |
 | Cloudflare Access | Federated identity for selected routes |
 

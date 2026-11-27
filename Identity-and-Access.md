@@ -40,7 +40,6 @@ Different applications use the mechanism compatible with their clients and opera
 | Mechanism | Examples |
 | --- | --- |
 | Native Entra OIDC | Gitea, Vaultwarden, Stirling PDF, BirdNET-Go |
-| Entra through OAuth2 Proxy | OpenBrew |
 | Cloudflare Access | Selected administrative web endpoints |
 | Native application login | Immich and Jellyfin public OCI routes |
 | OAuth with scoped tools | Gitea MCP, Kubernetes Diagnostics MCP |
