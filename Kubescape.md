@@ -10,6 +10,28 @@ Kubescape assesses selected Kubernetes workloads for security posture and image 
 
 The [retirement issue](https://github.com/RovxBot/homelab-infra/issues/2299) owns the exact inventories and reviewed post-merge sequence. A current-scope refresh and successful assessment/publisher evidence are required after Flux rollout; local tests are not unattended production acceptance. Do not delete the protected namespace before its cross-owner receiver Role/RoleBinding have been pruned. Rollout and cleanup remain pending.
 
+## Recovery checkpoint — 27 November 2026
+
+Recovery is ready for a focused restoration PR; assessment acceptance remains pending. The maintainer reports that private assessment history was exported and verified. Raw history and cache evidence remain private.
+
+- **Observed recovery:** the [acknowledgement evidence](https://github.com/RovxBot/homelab-infra/issues/2135#issuecomment-7210247431) records the completed recovery Job at 15:28:02 ACDT, independently confirmed at 15:28:32. The receipt acknowledges the abandoned posture process, confirms the old scanner is absent and names the archived intent. Its scan outcome remains unknown; archive contents were not independently inspected. All five assessment schedules were suspended, no Jobs were active, scanner/engine were Ready and all 27 Flux Kustomizations were Ready at `4cdc90c1521721ecad66c8f94d25a12f3aec7e21`.
+- **Observed database qualification:** the [maintainer's read-only cache audit](https://github.com/RovxBot/homelab-infra/issues/2135#issuecomment-7210273405) passed at 15:30:17 ACDT with `integrity=verified`, `canAssess=true`, `databaseState=databaseFreshness=fresh` and age `142.669938` hours. The database was schema `v6.1.10`, built `2026-11-21T06:20:06Z`. With the historical Memos report absent, assessment state was `unknown`, `assessmentTrustworthy=false`, reason `assessment_unavailable`. These results qualify the database at that checkpoint; they do not prove a new assessment. Raw evidence was retained by the maintainer and was not independently accessed by the reviewer.
+
+[Restoration PR #2333](https://github.com/RovxBot/homelab-infra/pull/2333), candidate commit [`12f28e7c`](https://github.com/RovxBot/homelab-infra/commit/12f28e7c1a73fc55a7e2413747abab05dca45964), resumes only the three custom vulnerability, posture and inventory-refresh CronJobs and removes the temporary hold comment. Both chart-native schedules stay suspended. Scanner images, database pins, assessment limits, workload scopes and integrity, freshness, resource, identity and scheduling gates remain unchanged. Local validation passed 136 focused tests, the recurring validator, Kustomize render and exact mounted client bundle check. Independent review and merge are pending; the schedules have not been restored by this documentation update.
+
+The proposed client adds `--database-only` to `check` and `evaluate`. This mode skips historical report lookup/evaluation, labels output `qualificationMode=database-only` and never asserts `assessmentTrustworthy=true` or a successful assessment timestamp. Its exit codes are `0` only after every database gate passes within the existing fresh/grace age bounds, `2` for an expired database, `3` for unknown/missing evidence and `4` for failed gates. Ordinary assessment mode still returns `3` when the report is absent. `scan-memos` rejects `--database-only` and retains required report archival, current complete assessment, workload and SBOM checks.
+
+With the reviewed candidate client, use a private work directory for a new `python3 scripts/kubescape_db.py check --database-only --audit-cache --work-dir <private-directory>` qualification when needed. Recheck audit age/engine identity and database freshness before restoration if the checkpoint is no longer sufficient; a required database refresh needs a separate reviewed change. Do not reuse old qualification as current production evidence.
+
+Remaining acceptance gates, owned by independent ChatGPT review and production acceptance:
+
+1. Verify the reviewed commit has merged and Flux has reconciled the intended schedule state.
+2. Complete a successful inventory refresh and verify exactly **11 complete CVE projection entries**, with **no OpenBrew entry**.
+3. Complete a fresh posture assessment covering **47 workloads** and verify current qualified vulnerability coverage for the retained cohort.
+4. Verify successful incident publication and healthy cluster/security controls, including Flux, scanner/engine, PSA and Kyverno.
+
+Keep [#2135](https://github.com/RovxBot/homelab-infra/issues/2135) and [#2299](https://github.com/RovxBot/homelab-infra/issues/2299) open until their remaining gates pass. Local regression tests and a database-only exit `0` do not satisfy these production gates.
+
 ## What is deployed
 
 | Capability | Current design |
