@@ -38,6 +38,10 @@ The cluster-health endpoint is deliberately more conservative than ordinary serv
 > [!IMPORTANT]
 > Never close a cluster-health incident from a few successful HTTP requests if node, workload, PVC, Flux, Longhorn or recent-Job evidence remains unhealthy, incomplete or stale.
 
+## Zabbix Kubernetes telemetry
+
+Zabbix uses kube-state-metrics list and watch counters to detect collection failures. Keep `KUBE_FEATURE_WatchListClient=false` on the collector so it performs a separate initial list and emits both counters. After changing its image, verify collector readiness and both counter families. The v2.20.0 rollout reported 14 series for each counter family. [Collector upgrade and validation](https://github.com/RovxBot/homelab-infra/pull/2363)
+
 ## Incident enrichment
 
 The `gatus-github-issue-sync` CronJob runs every ten minutes in `monitoring`. It adds a managed diagnostic section to **existing**, specifically allowlisted incidents for Gitea, Homepage, Koito and Kubescape assessments. It collects bounded readiness and generation status, aggregate container restarts, selected Pod warning-event categories, relevant Flux conditions and assessment freshness.
