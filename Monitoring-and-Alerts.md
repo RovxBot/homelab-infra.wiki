@@ -42,6 +42,14 @@ The cluster-health endpoint is deliberately more conservative than ordinary serv
 
 Zabbix uses kube-state-metrics list and watch counters to detect collection failures. Keep `KUBE_FEATURE_WatchListClient=false` on the collector so it performs a separate initial list and emits both counters. After changing its image, verify collector readiness and both counter families. The v2.20.0 rollout reported 14 series for each counter family. [Collector upgrade and validation](https://github.com/RovxBot/homelab-infra/pull/2363)
 
+## cert-manager monitoring requirements
+
+**Pending implementation and verification.** Use existing Zabbix workload, Pod and Job telemetry for cert-manager. Track desired and available Deployments, observed generation, restarts, scheduling and image-pull failures. Page for zero available webhook replicas for three minutes. Alert on a controller or cainjector availability deficit for five minutes or repeated restarts over five minutes. Check Flux HelmRelease health and the startup hook during installs. Helm normally deletes the successful hook. Treat missing or stale telemetry as unknown.
+
+Use Gatus for a one-minute in-cluster TCP check of `cert-manager-webhook.cert-manager.svc.cluster.local:443` with three consecutive failures to open and two successes to recover. Exercise API admission and CA trust with `cmctl check api` during acceptance. Keep legacy MCP availability and authentication as regression signals.
+
+Monitor Certificate Ready, renewal time, and expiration with a 30-day warning and a 7-day critical threshold. Qualify alert failure and recovery before relying on the checks and collect type and status telemetry without reading key material. [Installation review](https://github.com/RovxBot/homelab-infra/pull/2397) · [Live acceptance](https://github.com/RovxBot/homelab-infra/issues/2389#issuecomment-7407707647)
+
 ## Incident enrichment
 
 The `gatus-github-issue-sync` CronJob runs every ten minutes in `monitoring`. It adds a managed diagnostic section to **existing**, specifically allowlisted incidents for Gitea, Homepage, Koito and Kubescape assessments. It collects bounded readiness and generation status, aggregate container restarts, selected Pod warning-event categories, relevant Flux conditions and assessment freshness.
