@@ -32,7 +32,7 @@ The exact public route configuration belongs to [[Cloudflare Tunnel]] and [[Netw
 | Sonarr / Radarr ([[Media Stack]]) | `media` | TV and film library automation |
 | Prowlarr ([[Media Stack]]) | `media` | Indexer management |
 | SABnzbd ([[Media Stack]]) | `media` | Download processing |
-| [[Koito]] | `koito` | Music tracking and Last.fm scrobbling bridge |
+| [[Koito]] | `koito` | Listening history and ListenBrainz-compatible scrobbling |
 
 The media stack uses multiple Services with distinct connectivity and authentication needs. Do not assume a Cloudflare Access browser gate can be added to machine-to-machine or native playback clients without testing them.
 

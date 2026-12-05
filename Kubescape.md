@@ -74,11 +74,11 @@ The vulnerability and posture runners are serialized with shared storage and sca
 
 | Assessment | Scheduled UTC | Configured scope |
 | --- | --- | --- |
-| Vulnerability | 01:13, 10:13, 13:13, 19:13 daily | 11 configured image identities; at most four attempted per run |
-| NSA posture | 20:13 daily | 47 configured workloads across 19 active namespaces plus shared RBAC observations |
+| Vulnerability | 01:13, 10:13, 13:13, 19:13 daily | 10 configured image identities with at most four attempts per run |
+| NSA posture | 20:13 daily | 43 configured workloads plus shared RBAC observations |
 | Inventory refresh | Every hour at :07 and :37 | Current inventory and named status writes; no scanner submission |
 
-These are the configured cadences; all five assessment schedules were suspended at the verified checkpoint above. The restoration candidate changes only the custom trio. The [configured cohort](https://github.com/RovxBot/homelab-infra/blob/main/infra/kubescape/recurring/config.json) covers Memos, Homepage, Homepage assets, Koito, Koito Last.fm bridge, Gitea MCP, Gatus, Stirling PDF, WotLK MariaDB, kube-proxy and Cloudflared. Being configured is **not** the same as having a fresh successful report for the currently running digest.
+At the historical checkpoint above, all five assessment schedules were suspended. At `07d96801`, Flux reconciled the three custom schedules with the updated scope and the receiver became Ready at the reviewed image digest. The configured image cohort covers Memos, Homepage, Homepage assets, Koito, Gitea MCP, Gatus, Stirling PDF, WotLK MariaDB, kube-proxy and Cloudflared. The bridge is outside both configured assessment scopes. Assess current coverage and publication after the next scheduled refresh. [Configured cohort](https://github.com/RovxBot/homelab-infra/blob/main/infra/kubescape/recurring/config.json) · [Bridge retirement](https://github.com/RovxBot/homelab-infra/pull/2400)
 
 Fresh image-assessment evidence is bounded to 72 hours. The database has a separate freshness lifecycle (fresh through seven days, limited grace through fourteen, then blocked). Readiness or an unchanged local database does not establish that CVE intelligence is current.
 
