@@ -59,6 +59,14 @@ Review `settings.yaml`, `services.yaml`, `widgets.yaml` and related files before
 
 See [Homepage manifests](https://github.com/RovxBot/homelab-infra/tree/main/apps/homepage) and [pod-report sources](https://github.com/RovxBot/homelab-infra/tree/main/infra/pod-report).
 
+Homepage Assets serves `/assets/998981.jpg` from a CI-built, digest-pinned
+NGINX image. The Pod uses an ephemeral `/tmp` and disables API token
+automount. On 6 December 2026 ACDT, the Service and authenticated Cloudflare
+route returned identical JPEG bytes matching the source. Gatus separately
+verified the in-cluster image and the unauthenticated Access redirect. Keep
+the original Bound PVC for rollback pending a separate disposition decision.
+[Image and rollout evidence](https://github.com/RovxBot/homelab-infra/pull/2423)
+
 ## Operate
 
 Check the three workloads independently:

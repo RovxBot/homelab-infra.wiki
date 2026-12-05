@@ -42,6 +42,12 @@ The cluster-health endpoint is deliberately more conservative than ordinary serv
 
 Zabbix uses kube-state-metrics list and watch counters to detect collection failures. Keep `KUBE_FEATURE_WatchListClient=false` on the collector so it performs a separate initial list and emits both counters. After changing its image, verify collector readiness and both counter families. The v2.20.0 rollout reported 14 series for each counter family. [Collector upgrade and validation](https://github.com/RovxBot/homelab-infra/pull/2363)
 
+The Zabbix PostgreSQL ingress candidate permits TCP 5432 from the Zabbix
+server and frontend in the Zabbix namespace. The candidate is outside Flux
+composition. Before activation, verify history ingestion, frontend database
+reads, kubelet liveness, denial from unrelated Pods and a separately scoped
+restore path. [Policy candidate and live baseline](https://github.com/RovxBot/homelab-infra/pull/2422) · [Backup and restore qualification](https://github.com/RovxBot/homelab-infra/issues/2346)
+
 ## cert-manager monitoring requirements
 
 The `cooked-k8s` Zabbix host has both **Homelab cert-manager controller by HTTP** and **Homelab cert-manager staging certificate by HTTP** linked alongside its existing Kubernetes Cluster state template. The controller template samples kube-state-metrics once a minute with TLS peer and host verification. It checks desired and available replicas and desired and observed generation for the controller, webhook and cainjector. The webhook deficit window is three minutes and the controller and cainjector deficit windows are five minutes. Use the existing cluster template for Pod and restart telemetry and check the Flux HelmRelease and startup hook during installs. Helm normally removes a successful hook.
