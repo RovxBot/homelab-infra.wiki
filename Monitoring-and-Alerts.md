@@ -48,6 +48,14 @@ composition. Before activation, verify history ingestion, frontend database
 reads, kubelet liveness, denial from unrelated Pods and a separately scoped
 restore path. [Policy candidate and live baseline](https://github.com/RovxBot/homelab-infra/pull/2422) · [Backup and restore qualification](https://github.com/RovxBot/homelab-infra/issues/2346)
 
+The monitoring segmentation candidates cover the Zabbix server, its shared
+frontend and dedicated tunnel Pod, kube-state-metrics and Gatus. They render
+outside Flux. Before activation, check fresh Zabbix history across API token
+rotation, collector health, cold tunnel sign-in and Gatus problem and recovery
+delivery. Home Assistant and WotLK node-facing probes require same-node and
+remote-node identity checks. Use independent management access and a disposable
+restore rehearsal before changing the monitoring boundary. [Merged preparation](https://github.com/RovxBot/homelab-infra/pull/2424) · [Enforcing canary gates](https://github.com/RovxBot/homelab-infra/issues/2350)
+
 ## cert-manager monitoring requirements
 
 The `cooked-k8s` Zabbix host has both **Homelab cert-manager controller by HTTP** and **Homelab cert-manager staging certificate by HTTP** linked alongside its existing Kubernetes Cluster state template. The controller template samples kube-state-metrics once a minute with TLS peer and host verification. It checks desired and available replicas and desired and observed generation for the controller, webhook and cainjector. The webhook deficit window is three minutes and the controller and cainjector deficit windows are five minutes. Use the existing cluster template for Pod and restart telemetry and check the Flux HelmRelease and startup hook during installs. Helm normally removes a successful hook.
