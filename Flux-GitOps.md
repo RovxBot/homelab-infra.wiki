@@ -85,6 +85,16 @@ Never remove a controller digest merely to make a routine dependency update
 easier. Regenerating the bootstrap manifest is a deliberate Flux maintenance
 operation, not a Renovate update.
 
+### Bootstrap network policies
+
+The generated bootstrap NetworkPolicies provide namespace-wide egress, intra-namespace ingress, metrics ingress and notification ingress. Their allowances are additive. The candidate policies are outside production Flux composition. A future cutover must first prove cold source access, artifact delivery, API and event paths and then retire the generated policies through the bootstrap overlay. Keep the policy owner downstream of bootstrap and verify rollback from a workstation using direct Kubernetes and Talos access. [Flux policy review](https://github.com/RovxBot/homelab-infra/pull/2425) · [Disaster recovery rehearsal](Disaster-Recovery#network-policy-rollback-rehearsal)
+
+### Admission connectivity
+
+Kyverno admission and cleanup each receive API server calls on Service TCP 443, translated to backend TCP 9443. Kyverno maintains the CA and serving Secrets, and the API server trusts the configured webhook CA bundles. The policy candidates are outside production Flux composition. Before isolating a webhook, qualify the source identity from each control plane, verify kubelet probes and certificate rotation, and rehearse direct rollback with Flux and DNS unavailable. [Kyverno policy review](https://github.com/RovxBot/homelab-infra/pull/2426)
+
+On 6 December 2026 ACDT, Flux converged on `64aa6c093b240c90aed56dfefbd55fb05d9aba44`. All 35 active Kustomizations and nine HelmReleases were Ready at current generation. All eight Flux and Kyverno candidate policies were absent from the cluster, and Cilium enforcement was `never`. The cold-source and enforcing admission tests remain pending. [Tracking and acceptance](https://github.com/RovxBot/homelab-infra/issues/2350)
+
 ## Procedure provenance
 
 Consolidated from [flux-bootstrap-maintenance](https://github.com/RovxBot/homelab-infra/blob/4468df762841f1341d1e1061f25f0e0b29da67e0/docs/runbooks/flux-bootstrap-maintenance.md) under [documentation cleanup PR](https://github.com/RovxBot/homelab-infra/pull/2314). These immutable sources preserve the original observations and rollback context; this documentation edit performs no deployment or new runtime qualification.

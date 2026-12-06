@@ -59,6 +59,10 @@ The private recovery repository and encrypted archives must be usable even if th
 
 Use independent certificate-based Kubernetes/Talos access and permitted private WireGuard/LAN paths. Gitea's local recovery administrator can be reached via a trusted localhost port-forward. An unavailable public hostname or Entra login does not imply data loss.
 
+### Network policy rollback rehearsal
+
+Keep an offline copy of pinned bootstrap and policy rollback inputs and verify tested client-certificate Kubernetes and Talos access to each control plane by IP. Rehearse restoring the exact policy boundary in an isolated environment with Flux and cluster DNS unavailable, a fail-closed webhook and an interrupted write. Read back the exact API state and verify normal admission and application health before resuming GitOps. The independent direct-access baseline passed on 6 December 2026 ACDT. The isolated rehearsal remains pending. [Rehearsal design and approval](https://github.com/RovxBot/homelab-infra/issues/2350#issuecomment-7448160326)
+
 ### Storage or application failure
 
 Use [[Longhorn]] and [[Backup and Recovery]] to select a completed remote recovery point. Restore into new storage and validate data/app consistency. Longhorn volume snapshots alone may not be transactional across multiple PVCs; Gitea cold backups and Immich media/database restoration have separate procedures.
