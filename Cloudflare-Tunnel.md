@@ -66,7 +66,7 @@ Use a reviewed Git rollback when staging issuance must stop. Remove the staging 
 
 ### Production and pilot gates
 
-The production Issuer and Certificate are unreferenced examples. The pilot workload and routing remain inactive. Production requires a reviewed, trusted certificate and exact private CoreDNS resolution from the connector. Qualify the exact Gateway policy ordering for portal traffic and test denial for non-portal users, direct-origin access and unapproved paths. Verify TLS 1.3, trust, the full chain, SNI and HTTP Host on both the private MCP and public OAuth origin legs during an approved owner-only pilot.
+The production Issuer and Certificate reported Ready on 6 December 2026 ACDT. The staged Talos origin reuses this DNS-01 lifecycle. The dedicated connector is suspended and the origin bundle is outside production Flux composition. The planned private MCP route uses the existing dedicated tunnel and one exact hostname. The existing shared public tunnel will carry only the registered OAuth issuer paths for this upstream. Before wider access, qualify Gateway ordering, Cilium enforcement, both served TLS legs, Host and path checks, direct-origin and non-portal denial, and the owner-only connection. [Staged production reference](https://github.com/RovxBot/homelab-infra/pull/2438)
 
 The staged owner-only qualification fixture uses a standalone VM with enforcing endpoint policy and synthetic Kubernetes data with namespace-scoped read access. The route design uses one private hostname route to the dedicated tunnel for MCP. A separate public hostname carries OAuth only. Both Deployments stay at zero replicas until activation review. [Isolated pilot preparation](https://github.com/RovxBot/homelab-infra/pull/2436)
 

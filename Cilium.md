@@ -97,10 +97,16 @@ kubelet configuration is the source of the advertised address.
 
 ## Follow-up: NetworkPolicy project
 
-Build policies incrementally by namespace: DNS, Cloudflared and Gatus first,
-then application-to-database/cache paths and each required egress route. Test
-each namespace in audit-compatible stages and document exceptions. Change
-global policy enforcement only after the complete policy set is proven.
+On 6 December 2026 ACDT, Flux pruned 44 Kubernetes NetworkPolicies and six
+CiliumNetworkPolicies. The only active policy is `policy-check/default-deny`.
+Only `policy-check` carries the bootstrap label, and all eight agents continue
+to report `never`. The staged workload policies remain in Git for individual
+qualification. [Staging and acceptance](https://github.com/RovxBot/homelab-infra/pull/2437)
+
+The proposed first enforcement phase is scoped to the `policy-check` boundary.
+Before approval, verify cold DNS and API identity behavior and rehearse recovery
+independently of Flux and cluster DNS. Qualify the MCP endpoint policies in a
+separate promotion after the foundation is accepted. [Rollout gates](https://github.com/RovxBot/homelab-infra/issues/2350)
 
 Kube-proxy must use `--cluster-cidr=10.245.0.0/16`, matching Cilium's
 workload range. Its Talos recovery patch and the guarded live DaemonSet rollout

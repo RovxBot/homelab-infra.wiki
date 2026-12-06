@@ -50,6 +50,10 @@ kubectl -n policy-check get limitrange,resourcequota,networkpolicy
 
 The `policy-check` commands are read-only examples. Substitute the reviewed namespace only after its bundle has been merged. The [onboarding contract](https://github.com/RovxBot/homelab-infra/blob/main/infra/namespace-defaults/README.md) is the authoritative step-by-step specification.
 
+### MCP server onboarding
+
+The staged Kubernetes MCP bundle is the first Talos production reference. Each server supplies a scoped workload identity, SOPS inputs, trusted certificate and endpoint-specific Cilium rules. Qualify the exact tunnel route, portal mapping, tool catalog and monitoring as part of promotion. [Staged production reference](https://github.com/RovxBot/homelab-infra/pull/2438)
+
 ## Ownership and security boundaries
 
 The native admission safeguards and CI gates are designed to reject partial enrollment, incomplete default bundles and unauthorised changes to protected resources. Kubernetes does not perform a single atomic admission transaction across the four objects: CI establishes source completeness; Flux establishes observed readiness.

@@ -72,6 +72,10 @@ An access review should cover Entra application assignments, effective Kubernete
 
 A removal from Entra may not immediately invalidate existing application sessions, personal access tokens or API keys. Revoke those separately when required.
 
+### MCP portal access
+
+Reuse the existing three Entra groups, cumulative Access policies and dedicated pilot app. The first private Kubernetes connection uses the existing Diagnostics portal with owner-only upstream assignment and per-user OAuth. Before expanding access, qualify group overlap, downgrade and revocation, then check selection, direct calls and native Toolbox and Code Mode against the approved upstream tool catalog. [Pilot identity and qualification](https://github.com/RovxBot/homelab-infra/pull/2438)
+
 ## Related pages
 
 - [[Microsoft Entra ID]] · [[Kubernetes RBAC]] · [[SOPS and Secrets]] · [[Kubescape]]
