@@ -24,8 +24,8 @@ Shared B2 buckets, shared backup blocks, unrelated recovery points and all clust
 
 | Workload | Schedule | Retained recovery points |
 | --- | --- | --- |
-| Longhorn system and volumes | Sunday 04:15 UTC | Newest completed volume backups and successful system archive |
-| Longhorn cleanup | Sunday 05:00 UTC | Runs only after qualifying current backup |
+| Longhorn system and volumes | Sunday 04:15 UTC, suspended | Data-inclusive system archive, successful only when Ready |
+| Longhorn cleanup | Sunday 05:00 UTC, suspended | Runs only after qualifying current backup |
 | Immich uploads | 1st and 15th, 04:45 UTC | Latest matching Restic snapshot |
 | Gitea cold capture | Daily 02:15 Australia/Adelaide | 14 daily, 8 weekly, 12 monthly |
 | Independent bootstrap credentials | Following material changes | Separately reviewed encrypted archive history |
@@ -34,7 +34,9 @@ These are scheduling intervals, not guarantees that an up-to-date, usable recove
 
 ## Longhorn recovery
 
-The weekly SystemBackup is configured with `volume-backup-policy: always`, then the protected retention worker verifies completion and associated volume data before retiring historical backups. Retired volumes retain their latest remote recovery point until explicit authorisation.
+The Kubernetes capture CronJob creates a Longhorn SystemBackup with `volumeBackupPolicy: always` and succeeds only when that archive is Ready. Inspect native controller status for a failed archive. A separate retention CronJob checks completed recovery points and associated volume data before retiring historical backups. Retired volumes retain their latest remote recovery point until explicit authorisation.
+
+The production CronJob inventory on 6 December 2026 ACDT showed both replacement capture and guarded retention suspended and the previous native CronJob absent. The Job inventory showed no unfinished native capture Job. Direct confirmation of the old RecurringJob and recovery qualification remain pending. Keep retention paused until independent remote reads, restore evidence and storage headroom are verified. [Containment change](https://github.com/RovxBot/homelab-infra/pull/2435) · [Recovery tracking](https://github.com/RovxBot/homelab-infra/issues/2432)
 
 For manually reviewed pre/post-maintenance captures, follow the [Longhorn backup runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/longhorn-volume-backups.md). The [pending consolidation](Longhorn-Maintenance#manual-recovery-captures) replaces fixed-date examples with a reusable procedure and preserves unique names, phase/version labels, server-side dry-run, healthy replicas, backup freshness and isolated restore verification. Original manifest links remain immutable history with completion unverified. Credential verification remains a separate metadata-only check with `volumeBackupPolicy: disabled`.
 
