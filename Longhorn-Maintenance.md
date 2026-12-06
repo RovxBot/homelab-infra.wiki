@@ -74,6 +74,10 @@ A stale attachment is likewise not automatically safe to remove. Confirm that no
 
 Longhorn RWX volumes use NFS share-manager pods backed by replicated block storage. After engine work or a share-manager failure, verify the export, actual client mounts and application I/O before treating the volume as recovered. Avoid refreshing several RWX exports concurrently.
 
+### Disposable policy qualification
+
+Use isolated RWO and RWX claims and fresh test backup credentials. Verify detach and reattach on a different node, replica replacement, resize, snapshot and restore to a new claim. Compare recovered bytes against a pre-fault reference, and measure RWX lock recovery while restoring the last-known-good policy boundary. Follow the [staged storage fixture and test matrix](https://github.com/RovxBot/homelab-infra/tree/83753e37c7f3998f8675c1055124c0dd4ea40646/ops/network-policy/storage-qualification). Runtime qualification is pending.
+
 ## Verify completion
 
 ```bash

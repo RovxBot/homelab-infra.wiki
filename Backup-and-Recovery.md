@@ -68,6 +68,8 @@ kubectl -n immich get cronjob,job
 kubectl -n gitea get cronjob,job
 ```
 
+Qualify Longhorn volume and system archive paths separately from the Kubernetes retention worker, and independently verify the newest remotely readable recovery points. Run synthetic Immich photo and Gitea database and repository backup and restore with dedicated destinations and keys. Verify node-origin storage mounts, distinguish CronJob completion from a Ready archive, and keep existing recovery points when a capture fails. The [backup connectivity candidates](https://github.com/RovxBot/homelab-infra/pull/2434) are staged outside production Flux roots. Runtime qualification is pending. [Weekly Longhorn archive incident](https://github.com/RovxBot/homelab-infra/issues/2432).
+
 For Gitea's approved isolated test:
 
 ```bash

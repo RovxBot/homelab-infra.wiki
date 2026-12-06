@@ -52,6 +52,8 @@ A node having spare raw disk capacity does not prove that three eligible replica
 
 V1 engine attachment depends on host-originated iSCSI. Longhorn's chart keeps `networkPolicies.restrictInternalTraffic: false` to preserve the existing Talos/Cilium compatibility path. It does not turn on Cilium policy enforcement.
 
+V1 instance managers host engine and replica processes with dynamically allocated data and rebuild ports. CSI uses local Unix sockets and node-mounted devices. Kubelet-mounted RWX NFS reaches a generated share-manager Service and relies on the manager recovery backend for lock reclaim. Qualify workload endpoint identity separately from the node-origin iSCSI and NFS paths before adding storage policy. The [Longhorn connectivity candidates and disposable fixture](https://github.com/RovxBot/homelab-infra/pull/2433) are staged outside production Flux roots. Runtime qualification is pending.
+
 Kubescape's image database and assessment evidence also use replicated Longhorn storage. Scanner/database updates have additional per-disk and filesystem headroom checks beyond normal PVC readiness.
 
 ## Backup and retention
