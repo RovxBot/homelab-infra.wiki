@@ -110,6 +110,8 @@ The `cert-manager` Flux Kustomization installs the pinned official OCI chart in 
 
 Use separate Flux phases for an approved consumer's namespace and SOPS credential, Issuer, and Certificate. Gate the Issuer on credential and controller readiness, the Certificate on Issuer readiness, and consumers on both Certificate readiness and the expected Secret. Preserve CRDs, consumer namespaces, and generated Secrets during incident recovery. Keep access-controlled encrypted backups of the Flux age identity and any required ACME account keys and TLS keypairs. For recovery, restore Flux dependencies and the webhook first, decrypt the reviewed owner inputs, and restore any still-valid uncompromised keys to their expected namespaces and names. Qualify staging before ordering an unproven replacement.
 
+The reviewed cert-manager connectivity candidates and staging test fixture are outside production Flux. The controller and startup hook use the Kubernetes API. Webhook ingress stays non-isolating pending qualification of each control-plane origin. ACME and Cloudflare use HTTPS. The current DNS-01 self-check uses recursive discovery and direct authoritative queries. The candidates and fixture were absent at the 6 December 2026 ACDT post-merge check. [Connectivity preparation](https://github.com/RovxBot/homelab-infra/pull/2428) · [Pilot qualification](Cloudflare-Tunnel#production-and-pilot-gates)
+
 ## Check reconciliation
 
 ```bash

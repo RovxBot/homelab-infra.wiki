@@ -70,6 +70,8 @@ The production Issuer and Certificate are unreferenced examples. The pilot workl
 
 The certificate reload path passed a local listener test using projected Secret updates and an existing OAuth refresh grant. Live qualification must compare projected and served leaf metadata, exercise existing access and refresh grants across rotation, and cover invalid, expired and untrusted certificate updates in an isolated client or fixture. Check Entra role isolation, revocation and audit evidence before wider access. [Local qualification and review](https://github.com/RovxBot/homelab-infra/pull/2398) · [Pilot tracking](https://github.com/RovxBot/homelab-infra/issues/2389) · [Identity gates](https://github.com/RovxBot/homelab-infra/issues/2388)
 
+Before enabling a network policy boundary for issuance, verify fresh staging authorization, TXT creation and exact cleanup, unattended scheduled renewal, and rotation from the projected Secret through both pilot TLS listeners. Use a dedicated fixture hostname and challenge delegation where available. Shared test DNS requires reviewed exclusive use and exact cleanup safeguards. Keep a valid leaf served while recovering failed fixture requests. Record the Service, backend, dataplane identity and result for each path. These qualification gates remain open. [Dormant fixture and qualification plan](https://github.com/RovxBot/homelab-infra/pull/2428)
+
 ## Operate
 
 ```bash

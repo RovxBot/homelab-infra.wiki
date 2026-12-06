@@ -35,6 +35,8 @@ The health publisher distinguishes **healthy**, **unhealthy** and **unknown/fail
 
 The cluster-health endpoint is deliberately more conservative than ordinary services: three consecutive failed checks trigger an incident; recovery requires twenty consecutive successful checks at one-minute intervals. The fallback synchroniser also checks the observation time span, gaps and fresh collector evidence. Most other endpoints use the configured default recovery threshold of two successful checks.
 
+The collector omits the intentionally suspended `flux-system/Kustomization/cloudflared-mcp` while its Ready condition is absent. Active Flux resources still require Ready=True. The recent-Job category reports failures independently. The fresh post-merge sample on 6 December 2026 ACDT had healthy Flux collection and four failed Jobs. [Collector change](https://github.com/RovxBot/homelab-infra/pull/2427) · [Sustained recovery](https://github.com/RovxBot/homelab-infra/issues/2183)
+
 > [!IMPORTANT]
 > Never close a cluster-health incident from a few successful HTTP requests if node, workload, PVC, Flux, Longhorn or recent-Job evidence remains unhealthy, incomplete or stale.
 
