@@ -63,6 +63,10 @@ Use independent certificate-based Kubernetes/Talos access and permitted private 
 
 Keep an offline copy of pinned bootstrap and policy rollback inputs and verify tested client-certificate Kubernetes and Talos access to each control plane by IP. Rehearse restoring the exact policy boundary in an isolated environment with Flux and cluster DNS unavailable, a fail-closed webhook and an interrupted write. Read back the exact API state and verify normal admission and application health before resuming GitOps. The independent direct-access baseline passed on 6 December 2026 ACDT. The isolated rehearsal remains pending. [Rehearsal design and approval](https://github.com/RovxBot/homelab-infra/issues/2350#issuecomment-7448160326)
 
+### Direct control-plane access
+
+Retain a trusted LAN route and current escrowed credentials for authenticated, TLS-verified Kubernetes TCP 6443 and Talos TCP 50000 access to each literal control-plane IP. Repeat these tests using the offline recovery inputs when Flux and cluster DNS are unavailable in the isolated rehearsal. Recheck the separate remote administrator route end to end before qualification. [Direct-access baseline and pending rehearsal](https://github.com/RovxBot/homelab-infra/pull/2429)
+
 ### Storage or application failure
 
 Use [[Longhorn]] and [[Backup and Recovery]] to select a completed remote recovery point. Restore into new storage and validate data/app consistency. Longhorn volume snapshots alone may not be transactional across multiple PVCs; Gitea cold backups and Immich media/database restoration have separate procedures.

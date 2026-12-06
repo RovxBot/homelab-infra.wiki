@@ -32,6 +32,10 @@ Cloudflare Tunnel carries selected HTTP services from `cloudflared` to ClusterIP
 
 NetworkPolicy manifests, including declared default-deny policies, **do not** presently enforce isolation. Do not enable Cilium enforcement as a side effect of another project.
 
+### Management and node networking
+
+Ordinary Pod API requests enter the Kubernetes Service on TCP 443 and reach control-plane backends on TCP 6443 after translation. Qualify local host and remote API-server identities independently. Cilium, kube-proxy, the Geneve underlay and management listeners use node networking. Kube-proxy reaches the API through the local KubePrism listener. WireGuard, node routes, upstream ACLs and credentials govern external management access. Host-network workloads can appear as node identities at workload endpoints. [API identity fixture and observed management paths](https://github.com/RovxBot/homelab-infra/pull/2429)
+
 ## Access boundaries
 
 | Path | Intended use | Main security boundary |

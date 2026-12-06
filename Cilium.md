@@ -108,6 +108,10 @@ are maintained in the private `TalosConfigs` repository. Talos's separate
 legacy `10.244.0.0/16` Node-CIDR allocation setting is intentional and must
 not be changed as incidental Cilium cleanup.
 
+### CoreDNS workload boundary
+
+Kube-proxy translates the kube-dns Service on UDP and TCP 53 to CoreDNS Pods. CoreDNS uses the Kubernetes API for discovery and the local Talos DNS stub for forwarded queries. Kubelet probes use TCP 8080 and 8181. The prepared candidate leaves ingress and egress non-isolating. Before enforcing it, qualify cold discovery, both backend placements, the local forwarding path and the metrics consumer inventory. [CoreDNS preparation and qualification](https://github.com/RovxBot/homelab-infra/pull/2430)
+
 ## Integration boundaries
 
 Longhorn's V1 storage engine requires working host-originated iSCSI. The Longhorn chart keeps its internal traffic restrictions disabled to avoid breaking this dependency. The OCI WireGuard gateway and cluster applications also rely on stable pod-to-host and trusted-LAN connectivity.

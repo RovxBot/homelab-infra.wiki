@@ -28,6 +28,10 @@ Cilium is the primary Geneve CNI, with kube-proxy retained. Talos mounts the BPF
 
 Control-plane nodes are also disk-bearing Longhorn participants. A Talos upgrade or reinstall can therefore affect etcd quorum, application scheduling and storage replicas at the same time. Plan all three boundaries together.
 
+### Node DNS dependencies
+
+CoreDNS forwards through the local Talos DNS stub. Talos sends those queries to its configured LAN or external resolvers on the node network. Preserve the host resolver and Cilium legacy host routing. Before policy activation, verify uncached answers and UDP-to-TCP fallback on both forwarding legs. Keep direct control-plane recovery independent of DNS. [DNS preparation and qualification](https://github.com/RovxBot/homelab-infra/pull/2430)
+
 ## Inspect Talos health
 
 From an authorised workstation with a functioning `talosconfig`:
