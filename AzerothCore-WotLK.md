@@ -49,13 +49,15 @@ The shared game-data volume holds extracted DBC/maps/vmaps/mmaps. Client extract
 
 Longhorn provides storage replication and off-site volume backups. Live filesystem captures do not automatically prove application-consistent MySQL recovery, so an isolated database restore is required before major schema changes. See [[Backup and Recovery]].
 
-### MySQL cutover phase 1 pending review and rollout
+### MySQL cutover phase 1 accepted, phase 2 pending review
 
 Independent recovery acceptance on 12 December 2026 at 20:41 ACDT verified 527 tables across four databases and three healthy read-write replicas on each Longhorn volume. [Recovery acceptance evidence](https://github.com/RovxBot/homelab-infra/issues/2498#issuecomment-7649732380)
 
-The phase 1 PR scales the isolated `wotlk-mysql-staging` Deployment to zero replicas. It retains the Deployment, its deny-all Cilium policy, the replacement claim and the existing volume protections. Production MySQL keeps its original claim. Application writers stay at zero and the six WoTLK CronJobs and both Longhorn backup CronJobs stay suspended. [Phase 1 GitOps PR](https://github.com/RovxBot/homelab-infra/pull/2509)
+[Phase 1](https://github.com/RovxBot/homelab-infra/pull/2509) was [accepted on 12 December 2026](https://github.com/RovxBot/homelab-infra/issues/2498#issuecomment-7650158229). Staging MySQL shut down cleanly in 1.71 seconds and the replacement volume detached. Production remained ready on the original volume with three read-write replicas.
 
-After independent review, merge and Flux reconciliation, verify clean staging MySQL termination, replacement volume detachment, replica health on both volumes and continued application quiescence before proceeding to phase 2.
+[Phase 2 PR #2510](https://github.com/RovxBot/homelab-infra/pull/2510) proposes mounting the verified `mysql` subdirectory of `wotlk-mysql-data` at `/var/lib/mysql` in production. The staging Kustomization keeps ownership of the replacement claim. Keep staging at zero with its deny-all policy and retain the original `wotlk-mariadb-data` claim for rollback.
+
+Review production connectivity before merge. Rollout acceptance requires clean source shutdown and detachment, three healthy replacement replicas, verification of the mount, server identity, data and authentication, and Service and network checks. Keep all three application writers at zero and all six WoTLK and two Longhorn CronJobs suspended. Restoring the application is a separate decision because its init containers can write to MySQL.
 
 ## Deployment and operational boundaries
 
