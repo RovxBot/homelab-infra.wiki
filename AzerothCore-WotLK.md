@@ -49,6 +49,14 @@ The shared game-data volume holds extracted DBC/maps/vmaps/mmaps. Client extract
 
 Longhorn provides storage replication and off-site volume backups. Live filesystem captures do not automatically prove application-consistent MySQL recovery, so an isolated database restore is required before major schema changes. See [[Backup and Recovery]].
 
+### MySQL cutover phase 1 pending review and rollout
+
+Independent recovery acceptance on 12 December 2026 at 20:41 ACDT verified 527 tables across four databases and three healthy read-write replicas on each Longhorn volume. [Recovery acceptance evidence](https://github.com/RovxBot/homelab-infra/issues/2498#issuecomment-7649732380)
+
+The phase 1 PR scales the isolated `wotlk-mysql-staging` Deployment to zero replicas. It retains the Deployment, its deny-all Cilium policy, the replacement claim and the existing volume protections. Production MySQL keeps its original claim. Application writers stay at zero and the six WoTLK CronJobs and both Longhorn backup CronJobs stay suspended. [Phase 1 GitOps PR](https://github.com/RovxBot/homelab-infra/pull/2509)
+
+After independent review, merge and Flux reconciliation, verify clean staging MySQL termination, replacement volume detachment, replica health on both volumes and continued application quiescence before proceeding to phase 2.
+
 ## Deployment and operational boundaries
 
 The realm currently uses one legacy worldserver and one authserver Deployment. A separate [ToCloud9 clustering design](https://github.com/RovxBot/homelab-infra/blob/main/apps/wotlk/CLUSTERING.md) describes a possible controlled cutover. **It is not the current running architecture.** Scaling the legacy worldserver directly is not a supported substitute for that gateway and coordination design.
