@@ -28,9 +28,10 @@ Cloudflare Tunnel carries selected HTTP services from `cloudflared` to ClusterIP
 | Pod address pool | `10.245.0.0/16`, /24 per node |
 | Service handling | kube-proxy retained |
 | Network policy enforcement | Cilium `default` mode, per direction on selected endpoints |
-| Cluster discovery | Kubernetes Services and cluster DNS |
+| Cluster discovery | Kubernetes Services and Talos-managed cluster DNS |
+| Private service discovery | [Shared CoreDNS resolver](Private-DNS) for specific in-cluster workload identities |
 
-Check the applied policy selectors and endpoint direction before relying on isolation. [Cilium](Cilium#network-policy) describes how active policies select workloads. The [private DNS resolver](Private-DNS) uses scoped Cilium access and forwards ordinary lookups to existing cluster DNS.
+Check the applied policy selectors and endpoint direction before relying on isolation. [Cilium](Cilium#network-policy) describes how active policies select workloads. Zabbix server opts in to [private DNS](Private-DNS#consumer-configuration). The shared resolver forwards ordinary lookups to Talos-managed cluster DNS.
 
 ### Management and node networking
 

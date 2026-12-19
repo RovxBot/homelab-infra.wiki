@@ -34,9 +34,9 @@ Cilium connects Pods over the node network. kube-proxy routes Kubernetes Service
 | Longhorn | Replicated Kubernetes persistent volumes |
 | Edge | Approved private and public access paths |
 | Entra, PSA, Kyverno | Human identity and preventive workload controls |
-| StackRox | Deployment and image assessment |
+| [StackRox](StackRox) | Central and Scanner V4 infrastructure. Secured-cluster enrollment is inactive. |
 | Gatus, Zabbix, Upptime | Availability and telemetry |
-| Private DNS | Opt-in internal names for certificate-backed services |
+| [Private DNS](Private-DNS) | Shared Flux-managed CoreDNS for opted-in workloads, with Talos-managed Kubernetes DNS as its upstream |
 
 ## Failure boundaries
 

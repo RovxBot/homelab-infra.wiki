@@ -29,7 +29,7 @@ Entra proves identity; Kubernetes RBAC and application-local permissions determi
 | Cloudflare Access | Selected protected web routes |
 | SOPS / age | Encryption of Git-stored credentials |
 | PSA and Kyverno | Preventive workload admission and governance |
-| StackRox | Central and Scanner V4 for deployment and image assessment |
+| StackRox | Central and Scanner V4 infrastructure. Secured-cluster enrollment is inactive. |
 
 Kyverno and PSA own preventive enforcement. Zabbix reports policy assurance and assessment health. Operators review findings and deliver approved fixes through GitOps.
 
@@ -57,7 +57,7 @@ Private keys, tenant-specific object identifiers, archive passphrases and render
 
 ## Preventive and detective security
 
-PSA and Kyverno constrain which workloads Kubernetes admits. The scheduled Kyverno assurance job and Zabbix track policy inventory and exception review. StackRox Central and Scanner V4 are deployed for assessment, and SecuredCluster runtime collection remains inactive. See [StackRox](StackRox) and [Monitoring and alerts](Monitoring-and-Alerts#private-dns-and-security-monitoring).
+PSA and Kyverno constrain which workloads Kubernetes admits. The scheduled Kyverno assurance job and Zabbix track policy inventory and exception review. Zabbix monitors the operational health of StackRox Central and Scanner V4. See [StackRox](StackRox) and [Monitoring and alerts](Monitoring-and-Alerts#private-dns-and-security-monitoring).
 
 ## Review access
 

@@ -46,18 +46,18 @@ The dedicated `cloudflared-mcp` Kustomization is active. The collector requires 
 
 Zabbix runs its server, frontend, PostgreSQL, kube-state-metrics and read-only MCP adapter in the `zabbix` namespace. The browser console uses Cloudflare Access. The MCP adapter uses the private connector. [Cloudflare MCP Portals](Cloudflare-MCP-Portals)
 
-The server stores collected values, trigger state and templates in PostgreSQL. It gets Kubernetes object state from kube-state-metrics, using TLS peer and hostname verification. The collector uses `KUBE_FEATURE_WatchListClient=false` to emit separate list and watch counters. EndpointSlice metrics let the server find the two private resolver backends and track each one's health.
+The server stores collected values, trigger state and templates in PostgreSQL. It gets Kubernetes object state from kube-state-metrics, using TLS peer and hostname verification. The collector uses `KUBE_FEATURE_WatchListClient=false` to emit separate list and watch counters. EndpointSlice metrics let the server discover the private resolver's ready backends. The Zabbix server opts in to the shared resolver for its own lookups. [Private DNS consumer settings](Private-DNS#consumer-configuration)
 
 ## Private DNS and security monitoring
 
 | Signal | Where to check | What it establishes |
 | --- | --- | --- |
 | Private DNS function | Gatus DNS checks for the Kubernetes API Service, Central alias and reserved NXDOMAIN | Answers from the literal resolver endpoint, independently of Gatus's ordinary DNS |
-| Resolver coverage | Zabbix private DNS profile | Ready endpoints, fresh per-replica metrics and forwarding signals |
+| Resolver coverage | Zabbix **Homelab Platform - Private DNS** | Resolver availability, ready endpoint coverage, per-replica metrics and forwarding signals |
 | Policy assurance | Zabbix Kyverno profile | Active policy inventory, job freshness and exceptions due for review |
-| StackRox operational health | Zabbix StackRox profile | Central API and definitions telemetry. Check Scanner V4 assessment freshness separately. |
+| StackRox operational health | Zabbix **Homelab Security - StackRox** | Central availability and Scanner V4 freshness. [Monitored signals](StackRox#operational-monitoring) |
 
-Check timestamps as well as values. A stale item can hide a failed collector or an interrupted polling path. Compare resolver metrics with Gatus query results to distinguish a collection error from a DNS failure. [Private DNS monitoring](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/private-dns.md#monitoring-and-recovery) · [Kyverno monitoring](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/zabbix-kyverno-security.md)
+Use the [in-cluster Gatus dashboard](http://gatus.monitoring.svc.cluster.local) for functional DNS results and [Zabbix](https://zabbix.cooked.beer/) for fresh telemetry on `cooked-k8s`. Compare results and timestamps to distinguish a collection error from a DNS failure. [Private DNS monitoring](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/private-dns.md#monitoring-and-recovery) · [Kyverno monitoring](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/zabbix-kyverno-security.md)
 
 ## cert-manager monitoring requirements
 
