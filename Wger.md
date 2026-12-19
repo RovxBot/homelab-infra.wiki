@@ -48,7 +48,7 @@ All claims use Longhorn. The application depends on the database **and** user me
 
 `apps/wger/entra.py` declares the dedicated Entra social account provider with PKCE, while `entra_adapter.py` restricts signup to that provider. Application secrets and PostgreSQL credentials reside in `secrets/wger.enc.yaml`. Keep authentication, authorisation, session handling and stored user identity as separate concerns when changing Entra configuration.
 
-NetworkPolicy resources express intended relationships between frontend, database, worker and synchronisation components. These policies **do not enforce isolation** while Cilium policy enforcement is disabled; application authentication and database credentials must remain effective independently.
+Wger components use cluster Services for database, Redis and application traffic, with credentials supplied through encrypted Secrets. The active overlay leaves its application-specific policies disabled. See [[Cilium]].
 
 ## Operate
 

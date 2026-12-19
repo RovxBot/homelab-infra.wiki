@@ -2,7 +2,7 @@
 
 [Home](Home) / [Identity and Access](Identity-and-Access) / **Kubernetes Diagnostics**
 
-Kubernetes Diagnostics is an OAuth-protected, **read-only** MCP service used to investigate `cooked-k8s` from ChatGPT. It exposes bounded Kubernetes status, current and previous-container logs, events, Flux and Longhorn health without giving the caller a shell or broad Kubernetes administrator credentials.
+The lab exposes read-only Kubernetes diagnostics through the original OAuth endpoint and the Cloudflare MCP Portal. The direct endpoint and the Portal use separate OAuth and workload identities. It exposes bounded Kubernetes status, current and previous-container logs, events, Flux and Longhorn health without giving the caller a shell or broad Kubernetes administrator credentials.
 
 | Property | Design |
 | --- | --- |
@@ -34,6 +34,10 @@ The resource allowlist and response projections are implemented server-side. Out
 
 There are no watch streams, Secret/ConfigMap reads, `exec`, `attach`, port-forwarding, arbitrary Kubernetes proxy requests, token minting or mutation tools. Live kubelet logs may disappear following rotation, deletion or Pod restart; this is not a historical logging archive.
 
+## Cloudflare MCP portal
+
+The portal connects to a separate Kubernetes upstream in `diagnostics-pilot`. The configured Cloudflare portal exposes resource listings, named resource inspection, events and diagnostic capabilities. The direct OAuth endpoint described on this page also exposes bounded Pod logs. See [Cloudflare MCP Portals](Cloudflare-MCP-Portals) for upstream access, routing and client setup.
+
 ## Persistent OAuth state
 
 A 1 GiB Longhorn PVC stores encrypted OAuth state and client sessions. One replica and Recreate rollout avoid concurrent writers against RWO storage. Normal Pod replacement retains state; lost storage or rotated signing material may require clients to reconnect and consent again.
@@ -43,7 +47,7 @@ A 1 GiB Longhorn PVC stores encrypted OAuth state and client sessions. One repli
 
 ## Connect and verify
 
-In ChatGPT, configure the custom MCP endpoint with the server URL above and choose OAuth. Dynamic client registration supplies the downstream client identity; do not paste the private Entra client secret into ChatGPT.
+For the original connection in ChatGPT, configure the server URL above and choose OAuth. Dynamic client registration supplies the downstream client identity; do not paste the private Entra client secret into ChatGPT.
 
 An authorised administrator can inspect Kubernetes deployment health:
 

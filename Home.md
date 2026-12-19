@@ -1,63 +1,33 @@
 # cooked-k8s homelab
 
-`cooked-k8s` is an eight-node, bare-metal Kubernetes environment built on Talos Linux. Its infrastructure and applications are declared in Git, reconciled by Flux, and operated with explicit security and recovery boundaries. This wiki explains how the system fits together, why it is designed this way, and how to inspect it safely.
+`cooked-k8s` is a self-hosted Kubernetes platform for home automation, media, software development and personal services. It runs on eight bare-metal Talos Linux nodes. Flux manages the Kubernetes platform and applications from Git.
 
-> [!IMPORTANT]
-> This is documentation of a personal, opinionated homelab, not a production-ready reference deployment. A merged manifest, a healthy controller, and an accepted end-to-end capability are different levels of evidence.
+## Explore the platform
 
-## Start here
-
-| Area | Read this first | Then explore |
-| --- | --- | --- |
-| Platform | [[Cluster Architecture]] | [[Hardware and Nodes]], [[Talos Linux]], [[Kubernetes]] |
-| Delivery | [[Flux GitOps]] | [[Renovate]] |
-| Connectivity | [[Network Architecture]] | [[Cilium]], [[Cloudflare Tunnel]], [[WireGuard]], [[Oracle Cloud Infrastructure]] |
-| Identity and policy | [[Identity and Access]] | [[Microsoft Entra ID]], [[Kubernetes RBAC]], [[SOPS and Secrets]] |
-| Security assessment | [[Kubescape]] | [[Identity and Access]] |
-| Storage and continuity | [[Longhorn]] | [[Backblaze B2]], [[Backup and Recovery]] |
-| Applications | [[Home Assistant]] | Application manifests in the repository |
-
-## At a glance
-
-| Capability | Current design |
+| I want to | Start here |
 | --- | --- |
-| Cluster | Eight Talos nodes; three control-plane nodes and five workers |
-| Networking | Cilium Geneve CNI, with kube-proxy retained |
-| Persistent storage | Longhorn distributed volumes, generally three replicas |
-| GitOps | GitHub `main` to Flux; reviewed changes and reconciliation |
-| Identity | Microsoft Entra OIDC for normal Kubernetes administration |
-| Secrets | SOPS-encrypted YAML with age recipients |
-| Observability | Gatus, external Upptime, Metrics Server, events and live logs |
-| Off-site backups | Longhorn and Restic repositories in Backblaze B2 |
+| Understand how the lab fits together | [Cluster architecture](Cluster-Architecture), [hardware and nodes](Hardware-and-Nodes), [architecture decisions](Architecture-Decisions) |
+| Find an application or check its dependencies | [Application catalog](Application-Catalog) |
+| Inspect health or investigate an alert | [Monitoring and alerts](Monitoring-and-Alerts), [Kubernetes diagnostics](Kubernetes-Diagnostics) |
+| Deploy a change or add a namespace | [Flux GitOps](Flux-GitOps), [namespace onboarding](Namespace-Onboarding), [CI and GitHub Actions](CI-and-GitHub-Actions) |
+| Trace a connection | [Network architecture](Network-Architecture), [private DNS](Private-DNS), [Cloudflare Tunnel](Cloudflare-Tunnel) |
+| Set up HTTPS or connect MCP tools | [Certificate management](Certificate-Management), [Cloudflare MCP Portals](Cloudflare-MCP-Portals) |
+| Check access or security controls | [Identity and access](Identity-and-Access), [Kubernetes RBAC](Kubernetes-RBAC), [StackRox](StackRox) |
+| Maintain the cluster or recover data | [Cluster maintenance](Cluster-Maintenance), [backup and recovery](Backup-and-Recovery), [disaster recovery](Disaster-Recovery) |
 
-## How changes reach the cluster
+## How the platform works
 
-```mermaid
-flowchart LR
-    Author[Reviewed pull request] --> Main[GitHub main]
-    Main --> Flux[Flux reconciliation]
-    Flux --> K8s[Infrastructure and apps]
-    K8s --> Health[Gatus and diagnostics]
-    Health -.-> Review[Human investigation]
-    Review -.-> Author
-```
+| Capability | Design |
+| --- | --- |
+| Delivery | Reviewed GitHub `main` changes reconcile through Flux |
+| Networking | Cilium Geneve with kube-proxy and policy enforcement on selected endpoints |
+| DNS | Kubernetes cluster DNS with an opt-in resolver for private service names |
+| Access | Microsoft Entra ID for Kubernetes administrators, plus application-specific identity and edge controls |
+| Storage | Longhorn for replicated volumes, with external NFS for selected datasets |
+| Recovery | Backblaze B2 for Longhorn and Restic backups, plus independently stored bootstrap credentials |
+| Monitoring | Gatus, Zabbix, external Upptime and operator diagnostics |
+| Security | Pod Security Admission and Kyverno for prevention. StackRox Central and Scanner V4 are deployed, with runtime collection inactive. |
 
-GitHub is the source of desired state, even though the environment also hosts its own Gitea service. GitOps changes do not imply that application data or backups are stored in Git.
+## Configuration and operations
 
-## Operating principles
-
-- **Review before reconciliation.** Higher-risk updates are isolated, and production changes use manual merges.
-- **Preserve recoverability.** Storage maintenance requires healthy replicas and verified remote recovery points.
-- **Separate duties.** Entra authenticates, Kubernetes RBAC authorises, Kyverno/PSA prevent unsafe workloads, and Kubescape assesses posture and vulnerabilities.
-- **Keep exposure intentional.** Cloudflare Tunnel and the OCI WireGuard edge serve different purposes; private node ports are not public WAN routes.
-- **Do not overstate network isolation.** Cilium `policyEnforcementMode: never` is intentional. Existing NetworkPolicy resources do not enforce traffic restrictions.
-- **Use evidence, not assumptions.** Scanner readiness, a green reconciliation, and an application-level recovery test answer different questions.
-
-## Where to find the source
-
-- [Infrastructure repository](https://github.com/RovxBot/homelab-infra) — GitOps manifests, automation and current configuration.
-- [Cluster entry point](https://github.com/RovxBot/homelab-infra/tree/main/clusters/home) — Flux reconciliation graph.
-- [Architecture decisions](https://github.com/RovxBot/homelab-infra/tree/main/docs/decisions) — accepted constraints and trade-offs.
-- [Operations and evidence](https://github.com/RovxBot/homelab-infra/tree/main/docs) — retained specialised recovery procedures, code-local records and dated evidence; current component operations are maintained in this Wiki.
-
-The wiki is the maintained human-facing guide. Specific source files and dated evidence remain in the repositories; they should be linked, not copied into multiple wiki pages.
+The [infrastructure repository](https://github.com/RovxBot/homelab-infra) contains the [Flux cluster configuration](https://github.com/RovxBot/homelab-infra/tree/main/clusters/home), application manifests and automation. Use [monitoring and alerts](Monitoring-and-Alerts) to check service availability and [Kubernetes diagnostics](Kubernetes-Diagnostics) to inspect running resources.

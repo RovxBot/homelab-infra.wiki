@@ -5,9 +5,7 @@
 The application catalog is a starting point for services deployed to `cooked-k8s`. It groups related components by purpose and identifies their primary namespace, access model and operational dependencies without duplicating each HelmRelease or Deployment manifest.
 
 > [!NOTE]
-> A catalog entry means the service is declared in the GitOps repository; it is not a live uptime guarantee. Use [[Monitoring and Alerts]] and Kubernetes status for current health.
-
-OpenBrew is retired from the maintained catalog by the [maintainer decision](https://github.com/RovxBot/homelab-infra/issues/2299#issuecomment-7206458691). [PR #2330](https://github.com/RovxBot/homelab-infra/pull/2330) proposes the repository and deployment removal. Cluster rollout, permanent storage deletion and external cleanup remain pending; catalog removal does not claim those gates have passed. The former application page is preserved in Wiki Git history.
+Use [monitoring and alerts](Monitoring-and-Alerts) to check availability and [namespace onboarding](Namespace-Onboarding) to deploy a new service.
 
 ## Personal and productivity services
 
@@ -15,7 +13,7 @@ OpenBrew is retired from the maintained catalog by the [maintainer decision](htt
 | --- | --- | --- |
 | [[Immich]] | `immich` | Photos and videos; public OCI edge and native application login |
 | [[Vaultwarden]] | `security` | Encrypted password vault; Entra-integrated authentication |
-| Home Assistant | `home-assistant` | Home automation, dashboards and local integrations |
+| [[Home Assistant]] | `home-assistant` | Home automation, dashboards and local integrations |
 | [[Stirling PDF]] | `stirling-pdf` | PDF conversion and processing; Entra OIDC |
 | [[Memos]] | `memos` | Notes and writing |
 | [[Wger]] | `wger` | Fitness and activity management |
@@ -52,12 +50,11 @@ BirdNET-Go publishes events to Home Assistant via MQTT. Homepage's `pod-report` 
 | Application | Namespace | Purpose |
 | --- | --- | --- |
 | [[AzerothCore WotLK]] | `wotlk` | WoW 3.3.5a game world, auth, databases and custom modules |
-| [[SkyFire MoP]] | `mop` | Separate Mists of Pandaria game realm |
-| [[Grimguzzler Registration]] | `wotlk` | Game account registration frontend |
+| [[Grimguzzler Registration]] | `wotlk` | Account registration and character services. The Deployment is disabled. |
 | [[Gitea]] | `gitea` | Private Git, Actions, issues, releases and recovery |
 | [[Gitea Runners]] | `gitea-runners` | Two on-demand Linux CI runner pools |
 
-AzerothCore and MoP image builds are controlled by distinct GitHub Actions workflows. Game server credentials and database data are separate from immutable image build artifacts.
+AzerothCore images are built by GitHub Actions and deployed after a reviewed GitOps update. Game server credentials and database data have their own recovery paths.
 
 ## Platform services
 
@@ -72,7 +69,10 @@ AzerothCore and MoP image builds are controlled by distinct GitHub Actions workf
 | Persistent volumes | [[Longhorn]] |
 | Encrypted configuration | [[SOPS and Secrets]] |
 | Identity and access | [[Microsoft Entra ID]] · [[Kubernetes RBAC]] |
-| Security assessments | [[Kubescape]] |
+| Private service discovery | [[Private DNS]] |
+| TLS and origin identity | [Certificate management](Certificate-Management) |
+| Model Context Protocol access | [Cloudflare MCP Portals](Cloudflare-MCP-Portals) |
+| Security assessments | [[StackRox]] |
 | Health and incident management | [[Monitoring and Alerts]] |
 | Operator diagnostics | [[Kubernetes Diagnostics]] |
 | Backups and recovery | [[Backup and Recovery]] · [[Disaster Recovery]] |

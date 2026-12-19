@@ -2,15 +2,16 @@
 
 [Home](Home) / **Monitoring and Alerts**
 
-Monitoring in `cooked-k8s` combines Gatus availability checks, an in-cluster Kubernetes health collector, external Upptime status and GitHub issues. The goal is actionable, deduplicated incidents with evidence-based recovery, without running a general-purpose Prometheus, Grafana or historical log platform.
+Monitoring in `cooked-k8s` combines Gatus availability checks, the in-cluster Kubernetes health collector, native Zabbix telemetry, external Upptime status and GitHub issues. The goal is actionable, deduplicated incidents with evidence-based recovery, without running a general-purpose Prometheus, Grafana or historical log platform.
 
 | Component | Responsibility |
 | --- | --- |
 | Gatus | Periodic service checks, failures and GitHub incident alerts |
-| `pod-report` | Cluster health, resource status and assessment freshness |
+| `pod-report` | Cluster health and resource status |
+| Zabbix | Kubernetes, host, certificate, DNS and security telemetry |
 | Issue-sync worker | Enrich selected incidents and verify recovery evidence |
 | Upptime | Independent public availability history in `homelab-uptime` |
-| Kubernetes Diagnostics MCP | Operator-directed, read-only follow-up investigation |
+| Diagnostics MCP | Operator-directed Kubernetes and Zabbix investigation |
 
 ## How alerts flow
 
@@ -18,10 +19,11 @@ Monitoring in `cooked-k8s` combines Gatus availability checks, an in-cluster Kub
 flowchart LR
     App[Applications and control planes] -->|Health endpoints| Gatus
     K8s[Kubernetes API] -->|Read-only status| Report[pod-report]
-    Report -->|health.json / kubescape-health.json| Gatus
+    Report -->|health.json| Gatus
     Gatus -->|Create / resolve alerts| Issues[GitHub issues]
     API[Kubernetes API] -->|Allowlisted read-only diagnostics| Sync[Incident sync]
     Sync -->|Enrich existing issues| Issues
+    Telemetry[Kubernetes, DNS and security telemetry] --> Zabbix
     External[External endpoints] --> Upptime[Public Upptime status]
 ```
 
@@ -29,34 +31,33 @@ flowchart LR
 
 ## Health checks and failure states
 
-Checks cover internal application endpoints, authentication boundaries, Gitea backup and repository protection, Flux health, Cloudflare connectivity and Kubescape assessment freshness. Gatus configuration is managed in [`infra/observability/gatus-helmrelease.yaml`](https://github.com/RovxBot/homelab-infra/blob/main/infra/observability/gatus-helmrelease.yaml).
+Checks cover internal application endpoints, authentication boundaries, Gitea backup and repository protection, Flux health, Cloudflare connectivity and private DNS. Gatus configuration is managed in [`infra/observability/gatus-helmrelease.yaml`](https://github.com/RovxBot/homelab-infra/blob/main/infra/observability/gatus-helmrelease.yaml).
 
-The health publisher distinguishes **healthy**, **unhealthy** and **unknown/failed collection**. An API timeout or malformed response must not become a healthy result. Kubescape assessment health is separate from its component Pod readiness: successful Job dispatch or healthy scanner Pods do not prove fresh, attributed vulnerability evidence.
+The health publisher distinguishes **healthy**, **unhealthy** and **unknown/failed collection**. An API timeout or malformed response must not become a healthy result. Use the security profiles to check assessment freshness independently of workload readiness.
 
 The cluster-health endpoint is deliberately more conservative than ordinary services: three consecutive failed checks trigger an incident; recovery requires twenty consecutive successful checks at one-minute intervals. The fallback synchroniser also checks the observation time span, gaps and fresh collector evidence. Most other endpoints use the configured default recovery threshold of two successful checks.
 
-The collector omits the intentionally suspended `flux-system/Kustomization/cloudflared-mcp` while its Ready condition is absent. Active Flux resources still require Ready=True. The recent-Job category reports failures independently. The fresh post-merge sample on 6 December 2026 ACDT had healthy Flux collection and four failed Jobs. [Collector change](https://github.com/RovxBot/homelab-infra/pull/2427) · [Sustained recovery](https://github.com/RovxBot/homelab-infra/issues/2183)
+The dedicated `cloudflared-mcp` Kustomization is active. The collector requires Ready=True for active Flux resources, and reports recent Job failures independently. [Sustained recovery](https://github.com/RovxBot/homelab-infra/issues/2183)
 
 > [!IMPORTANT]
 > Never close a cluster-health incident from a few successful HTTP requests if node, workload, PVC, Flux, Longhorn or recent-Job evidence remains unhealthy, incomplete or stale.
 
-## Zabbix Kubernetes telemetry
+## Zabbix
 
-Zabbix uses kube-state-metrics list and watch counters to detect collection failures. Keep `KUBE_FEATURE_WatchListClient=false` on the collector so it performs a separate initial list and emits both counters. After changing its image, verify collector readiness and both counter families. The v2.20.0 rollout reported 14 series for each counter family. [Collector upgrade and validation](https://github.com/RovxBot/homelab-infra/pull/2363)
+Zabbix runs its server, frontend, PostgreSQL, kube-state-metrics and read-only MCP adapter in the `zabbix` namespace. The browser console uses Cloudflare Access. The MCP adapter uses the private connector. [Cloudflare MCP Portals](Cloudflare-MCP-Portals)
 
-The Zabbix PostgreSQL ingress candidate permits TCP 5432 from the Zabbix
-server and frontend in the Zabbix namespace. The candidate is outside Flux
-composition. Before activation, verify history ingestion, frontend database
-reads, kubelet liveness, denial from unrelated Pods and a separately scoped
-restore path. [Policy candidate and live baseline](https://github.com/RovxBot/homelab-infra/pull/2422) · [Backup and restore qualification](https://github.com/RovxBot/homelab-infra/issues/2346)
+The server stores collected values, trigger state and templates in PostgreSQL. It gets Kubernetes object state from kube-state-metrics, using TLS peer and hostname verification. The collector uses `KUBE_FEATURE_WatchListClient=false` to emit separate list and watch counters. EndpointSlice metrics let the server find the two private resolver backends and track each one's health.
 
-The monitoring segmentation candidates cover the Zabbix server, its shared
-frontend and dedicated tunnel Pod, kube-state-metrics and Gatus. They render
-outside Flux. Before activation, check fresh Zabbix history across API token
-rotation, collector health, cold tunnel sign-in and Gatus problem and recovery
-delivery. Home Assistant and WotLK node-facing probes require same-node and
-remote-node identity checks. Use independent management access and a disposable
-restore rehearsal before changing the monitoring boundary. [Merged preparation](https://github.com/RovxBot/homelab-infra/pull/2424) · [Enforcing canary gates](https://github.com/RovxBot/homelab-infra/issues/2350)
+## Private DNS and security monitoring
+
+| Signal | Where to check | What it establishes |
+| --- | --- | --- |
+| Private DNS function | Gatus DNS checks for the Kubernetes API Service, Central alias and reserved NXDOMAIN | Answers from the literal resolver endpoint, independently of Gatus's ordinary DNS |
+| Resolver coverage | Zabbix private DNS profile | Ready endpoints, fresh per-replica metrics and forwarding signals |
+| Policy assurance | Zabbix Kyverno profile | Active policy inventory, job freshness and exceptions due for review |
+| StackRox operational health | Zabbix StackRox profile | Central API and definitions telemetry. Check Scanner V4 assessment freshness separately. |
+
+Check timestamps as well as values. A stale item can hide a failed collector or an interrupted polling path. Compare resolver metrics with Gatus query results to distinguish a collection error from a DNS failure. [Private DNS monitoring](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/private-dns.md#monitoring-and-recovery) · [Kyverno monitoring](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/zabbix-kyverno-security.md)
 
 ## cert-manager monitoring requirements
 
@@ -66,15 +67,13 @@ The staging template polls the Ready ClusterIP metrics Service on port 9402. It 
 
 Generate a native export with `python3 scripts/zabbix/build_cert_manager_profile.py --output /tmp/cert-manager-zabbix.yaml`. Preview the import and use Create new and Update existing with Delete missing clear. Preserve existing associations when linking the templates. Verify all 15 dependent values against Kubernetes and the Certificate status after importing. Use a disposable, scoped fixture for problem and recovery notifications and verify the configured recipient separately when production delivery is enabled.
 
-On 5 December 2026 ACDT, both templates polled successfully and a disposable Zabbix host replayed the live trigger expressions. The scoped webhook accepted 11 problem and 11 recovery messages, including the missing certificate telemetry and both expiry severities. The fixture was removed and live polling was checked again. Production trigger actions are disabled. [Live acceptance](https://github.com/RovxBot/homelab-infra/issues/2389#issuecomment-7427359319)
+Gatus checks `internal_cert-manager-webhook` every minute over TCP. Three consecutive failures open a GitHub incident and two consecutive successes resolve it. For API admission and webhook trust, run `cmctl check api` and inspect the HelmRelease and webhook EndpointSlice.
 
-Gatus checks `internal_cert-manager-webhook` every minute over TCP. Three consecutive failures open a GitHub incident and two consecutive successes resolve it. The pinned Gatus build and GitHub integration opened and resolved a disposable TCP fixture incident on 4 December 2026 ACDT. The live target returned successful one-minute samples on 5 December 2026 ACDT. Run `cmctl check api` to check API admission and webhook trust, and check legacy MCP availability and authentication after a change. [Gatus fixture evidence](https://github.com/RovxBot/homelab-infra/issues/2399)
-
-For a monitoring-only rollback, use a reviewed Git change to remove the Gatus check, unlink the two additive Zabbix templates while preserving the existing associations, and then remove the cert-manager metrics Service through Git. Verify cert-manager admission, Flux and the legacy MCP checks afterward. [Staging implementation](https://github.com/RovxBot/homelab-infra/pull/2398) · [Certificate operation](Cloudflare-Tunnel#kubernetes-mcp-pilot-certificates)
+When removing certificate monitoring, unlink the two templates while preserving existing associations, remove the Gatus check and then remove the metrics Service if it has no remaining consumers. Verify certificate issuance, admission and MCP authentication. [Certificate management](Certificate-Management)
 
 ## Incident enrichment
 
-The `gatus-github-issue-sync` CronJob runs every ten minutes in `monitoring`. It adds a managed diagnostic section to **existing**, specifically allowlisted incidents for Gitea, Homepage, Koito and Kubescape assessments. It collects bounded readiness and generation status, aggregate container restarts, selected Pod warning-event categories, relevant Flux conditions and assessment freshness.
+The `gatus-github-issue-sync` CronJob runs every ten minutes in `monitoring`. It adds a managed diagnostic section to **existing**, specifically allowlisted incidents for Gitea, Homepage and Koito. It collects bounded readiness and generation status, aggregate container restarts, selected Pod warning-event categories and relevant Flux conditions.
 
 The worker uses a dedicated ServiceAccount with selected namespaced GET/LIST rights. It has no Secret reads, raw log access, exec, watch, cluster administration or mutation permissions. Its GitHub output excludes raw Kubernetes messages, credentials, application data and pod names. Unknown evidence remains explicitly unknown rather than a guessed root cause.
 
@@ -112,6 +111,6 @@ For recovery failure or short-success flapping, follow the [Gatus recovery runbo
 
 ## Related pages
 
-- [[Kubernetes Diagnostics]] · [[Kubescape]] · [[Flux GitOps]] · [[Cluster Architecture]]
+- [[Kubernetes Diagnostics]] · [[StackRox]] · [[Flux GitOps]] · [[Cluster Architecture]]
 - [Gatus monitoring manifests](https://github.com/RovxBot/homelab-infra/tree/main/infra/observability).
 - [Incident enrichment RBAC](https://github.com/RovxBot/homelab-infra/blob/main/infra/observability/gatus-github-issue-sync-rbac.yaml).

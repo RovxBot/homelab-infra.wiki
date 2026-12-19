@@ -34,7 +34,7 @@ The dashboard's UI configuration lives in [`apps/homepage/config`](https://githu
 
 **Homepage assets** supplies the separately maintained images and other static resources used by the dashboard. Its storage and lifecycle are independent of application status data.
 
-**Pod report** is a separate read-only infrastructure service in the same namespace. It publishes bounded cluster-health and Kubescape-assessment reports used by Gatus. Its health checks, freshness requirements and incident handling belong to [[Monitoring and Alerts]], not the Homepage UI.
+**Pod report** is a separate read-only infrastructure service in the same namespace. It publishes the bounded cluster-health report used by Gatus. Its health checks, freshness requirements and incident handling belong to [[Monitoring and Alerts]], not the Homepage UI.
 
 ## Kubernetes access
 
@@ -59,13 +59,7 @@ Review `settings.yaml`, `services.yaml`, `widgets.yaml` and related files before
 
 See [Homepage manifests](https://github.com/RovxBot/homelab-infra/tree/main/apps/homepage) and [pod-report sources](https://github.com/RovxBot/homelab-infra/tree/main/infra/pod-report).
 
-Homepage Assets serves `/assets/998981.jpg` from a CI-built, digest-pinned
-NGINX image. The Pod uses an ephemeral `/tmp` and disables API token
-automount. On 6 December 2026 ACDT, the Service and authenticated Cloudflare
-route returned identical JPEG bytes matching the source. Gatus separately
-verified the in-cluster image and the unauthenticated Access redirect. Keep
-the original Bound PVC for rollback pending a separate disposition decision.
-[Image and rollout evidence](https://github.com/RovxBot/homelab-infra/pull/2423)
+Homepage Assets serves `/assets/998981.jpg` from a CI-built, digest-pinned NGINX image. The Pod uses an ephemeral `/tmp` and disables API token automount. Gatus checks the internal image path and the unauthenticated Cloudflare Access redirect. The original asset claim is retained for recovery.
 
 ## Operate
 

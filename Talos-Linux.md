@@ -30,7 +30,7 @@ Control-plane nodes are also disk-bearing Longhorn participants. A Talos upgrade
 
 ### Node DNS dependencies
 
-CoreDNS forwards through the local Talos DNS stub. Talos sends those queries to its configured LAN or external resolvers on the node network. Preserve the host resolver and Cilium legacy host routing. Before policy activation, verify uncached answers and UDP-to-TCP fallback on both forwarding legs. Keep direct control-plane recovery independent of DNS. [DNS preparation and qualification](https://github.com/RovxBot/homelab-infra/pull/2430)
+CoreDNS forwards ordinary recursive queries through the local Talos DNS stub. Talos sends those queries to the configured LAN or external resolvers on the node network. Cilium legacy host routing preserves this path. Use direct control-plane access during DNS recovery.
 
 ## Inspect Talos health
 

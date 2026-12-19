@@ -2,7 +2,7 @@
 
 [Home](Home) / [Application Catalog](Application-Catalog) / **Koito**
 
-Koito provides a self-hosted music listening history and discovery interface. Compatible players submit listens directly to its ListenBrainz-compatible API. The Last.fm polling bridge was retired through [PR #2400](https://github.com/RovxBot/homelab-infra/pull/2400).
+Koito stores music listening history and displays listening trends. Compatible players submit listens to its ListenBrainz-compatible API through Cloudflare Tunnel.
 
 | Property | Current design |
 | --- | --- |
@@ -35,7 +35,7 @@ Koito's artwork lookup uses `LASTFM_API_KEY` from the SOPS-managed Secret. Keep 
 > [!IMPORTANT]
 > The default-password environment variable is for initial database bootstrap, not an ongoing password-reset mechanism. Changing the encrypted bootstrap value does not necessarily replace an existing Koito account password.
 
-The [historical import tooling](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/koito-lastfm.md) can be used with an existing Last.fm export.
+The [Last.fm import tools](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/koito-lastfm.md) can be used with an existing Last.fm export.
 
 ## Data and upgrade boundaries
 
@@ -49,9 +49,7 @@ Upstream migrations and image changes should be tested against a verified backup
 
 ## Health and monitoring
 
-Gatus checks the Koito web health endpoint. Test ingestion separately with a direct scrobble from a compatible player. The former bridge alert is tracked in [#2364](https://github.com/RovxBot/homelab-infra/issues/2364).
-
-On 5 December 2026 ACDT, Flux reconciled the retirement at `07d96801` and reported `apps-koito` Ready. Both original claims were Bound. An authenticated read returned pre-retirement listening history, and a direct ListenBrainz submission via the public tunnel appeared once. The test listen and temporary API key were removed after verification. The running Gatus API reported a successful Koito check and omitted the retired bridge check. [Retirement PR](https://github.com/RovxBot/homelab-infra/pull/2400)
+Gatus checks the Koito web health endpoint. To verify ingestion, submit a direct scrobble from a compatible player and confirm it appears once in recent history.
 
 ## Operate
 

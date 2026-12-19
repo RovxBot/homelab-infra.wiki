@@ -44,7 +44,7 @@ The private recovery repository and encrypted archives must be usable even if th
 2. **Preserve evidence and healthy state.** Record surviving node, PV/PVC and backup identities. Do not wipe nodes, prune namespaces, clear SOPS identities or delete damaged volumes to make reconciliation pass.
 3. **Verify independent credentials.** Confirm recoverable Talos, Kubernetes, SOPS and B2/Restic access without displaying secrets in public logs.
 4. **Restore a trustworthy control plane.** Follow the private Talos recovery documentation, preserving etcd quorum or restoring from a qualified backup as the chosen scenario requires.
-5. **Establish cluster networking and management access.** Confirm Cilium primary networking, kube-proxy and API health. Keep `policyEnforcementMode: never` unchanged.
+5. **Establish cluster networking and management access.** Confirm Cilium primary networking, kube-proxy and API health. Verify the configured `default` mode and the policies applied to critical paths.
 6. **Restore GitOps deliberately.** Use a trusted infrastructure source and required Flux bootstrap material. Confirm the age decryption identity before reconciling encrypted applications.
 7. **Restore storage dependencies.** Validate Longhorn disks, CSI, healthy replica placement, external NFS availability and B2 backup inventory before attaching or restoring application claims.
 8. **Restore application data into isolated storage.** Verify integrity, application version compatibility, authentication and referenced external data before cutover.
@@ -59,13 +59,13 @@ The private recovery repository and encrypted archives must be usable even if th
 
 Use independent certificate-based Kubernetes/Talos access and permitted private WireGuard/LAN paths. Gitea's local recovery administrator can be reached via a trusted localhost port-forward. An unavailable public hostname or Entra login does not imply data loss.
 
-### Network policy rollback rehearsal
+### Recover network policy
 
-Keep an offline copy of pinned bootstrap and policy rollback inputs and verify tested client-certificate Kubernetes and Talos access to each control plane by IP. Rehearse restoring the exact policy boundary in an isolated environment with Flux and cluster DNS unavailable, a fail-closed webhook and an interrupted write. Read back the exact API state and verify normal admission and application health before resuming GitOps. The independent direct-access baseline passed on 6 December 2026 ACDT. The isolated rehearsal remains pending. [Rehearsal design and approval](https://github.com/RovxBot/homelab-infra/issues/2350#issuecomment-7448160326)
+Keep an offline copy of pinned bootstrap and policy rollback inputs. Use direct control-plane access to inspect or restore policy when Flux or cluster DNS is unavailable. Verify the resulting API state, admission and application paths before resuming reconciliation.
 
 ### Direct control-plane access
 
-Retain a trusted LAN route and current escrowed credentials for authenticated, TLS-verified Kubernetes TCP 6443 and Talos TCP 50000 access to each literal control-plane IP. Repeat these tests using the offline recovery inputs when Flux and cluster DNS are unavailable in the isolated rehearsal. Recheck the separate remote administrator route end to end before qualification. [Direct-access baseline and pending rehearsal](https://github.com/RovxBot/homelab-infra/pull/2429)
+Use a trusted LAN route and escrowed credentials for TLS-verified Kubernetes access on TCP 6443 and Talos access on TCP 50000 at each control-plane IP. This access also supports recovery when cluster DNS is unavailable. Use the dedicated WireGuard route for remote administration.
 
 ### Storage or application failure
 
@@ -75,11 +75,11 @@ Use [[Longhorn]] and [[Backup and Recovery]] to select a completed remote recove
 
 The GitOps infrastructure source is GitHub, while active `wowdecomp` work is Gitea-primary. Preserve this difference. An independent Gitea bootstrap bundle contains tested inputs for bringing local development services back without treating GitHub imports as a source of current working history.
 
-The retained failover exercise is historical and mirror-only. Its default `wowdecomp` source is writable-primary and ineligible. Follow [Gitea's mirror-only exercise gates](Gitea#historical-mirror-only-exercise): explicitly select and verify a protected read-only mirror before any invocation, and do not execute the exercise if none is eligible. Keep all writes in disposable scratch targets and preserve production sources, protection bundles, independent backups and isolated restore gates. Do not re-enable imports or promote repositories for a drill; scratch success does not establish production recovery acceptance.
+Use the [mirror failover procedure](Gitea#test-mirror-failover) only with an eligible protected read-only mirror. For the writable primary, restore Gitea and its repositories from the independent cold backup.
 
 ### Complete cluster loss
 
-Recover trusted Talos and etcd state, then CNI/API/Flux, storage, applications and independent monitoring in that order as far as the scenario permits. A full end-to-end complete-cluster-loss drill and guaranteed RTO are **not established by the presence of periodic backups**. Treat untested steps as acceptance gaps, not assumed capabilities.
+Recover Talos and etcd, then restore Cilium, the Kubernetes API and Flux. Recover storage, application data and monitoring in dependency order. Determine recovery time from the available hardware, backup size and the application validation required.
 
 ## Validate recovered service
 

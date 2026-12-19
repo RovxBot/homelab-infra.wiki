@@ -1,64 +1,70 @@
-**[Home](Home)**
+**[Overview](Home)**
 
-### Platform
-- [[Cluster Architecture]]
-- [[Hardware and Nodes]]
-- [[Talos Linux]]
-- [[Kubernetes]]
-- [[Flux GitOps]]
-- [[Namespace Onboarding]]
-- [[Architecture Decisions]]
+### Architecture
 
-### Network and edge
-- [[Network Architecture]]
-- [[Cilium]]
-- [[Cloudflare Tunnel]]
-- [[WireGuard]]
-- [[Oracle Cloud Infrastructure]]
+- [Cluster architecture](Cluster-Architecture)
+- [Hardware and nodes](Hardware-and-Nodes)
+- [Talos Linux](Talos-Linux)
+- [Kubernetes](Kubernetes)
+- [Architecture decisions](Architecture-Decisions)
+
+### Networking and edge
+
+- [Network architecture](Network-Architecture)
+- [Cilium](Cilium)
+- [Private DNS](Private-DNS)
+- [Cloudflare Tunnel](Cloudflare-Tunnel)
+- [Cloudflare MCP Portals](Cloudflare-MCP-Portals)
+- [WireGuard](WireGuard)
+- [Oracle Cloud Infrastructure](Oracle-Cloud-Infrastructure)
 
 ### Identity and security
-- [[Identity and Access]]
-- [[Microsoft Entra ID]]
-- [[Kubernetes RBAC]]
-- [[SOPS and Secrets]]
-- [[Kubescape]]
-- [[Kubernetes Diagnostics]]
 
-### Storage and recovery
-- [[Longhorn]]
-- [[Longhorn Maintenance]]
-- [[Backblaze B2]]
-- [[Backup and Recovery]]
-- [[Disaster Recovery]]
+- [Identity and access](Identity-and-Access)
+- [Microsoft Entra ID](Microsoft-Entra-ID)
+- [Kubernetes RBAC](Kubernetes-RBAC)
+- [SOPS and secrets](SOPS-and-Secrets)
+- [Certificate management](Certificate-Management)
+- [StackRox](StackRox)
 
-### Platform integrations
-- [[GPU Operator]]
-- [[Mosquitto MQTT]]
+### Operations
 
-### Operations and automation
-- [[Monitoring and Alerts]]
-- [[Cluster Maintenance]]
-- [[CI and GitHub Actions]]
-- [[Renovate]]
-- [[Gitea]]
-- [[Gitea Runners]]
+- [Monitoring and alerts](Monitoring-and-Alerts)
+- [Kubernetes diagnostics](Kubernetes-Diagnostics)
+- [Cluster maintenance](Cluster-Maintenance)
+- [Backup and recovery](Backup-and-Recovery)
+- [Disaster recovery](Disaster-Recovery)
+- [Longhorn](Longhorn)
+- [Longhorn maintenance](Longhorn-Maintenance)
+- [Backblaze B2](Backblaze-B2)
+
+### Delivery and development
+
+- [Flux GitOps](Flux-GitOps)
+- [Namespace onboarding](Namespace-Onboarding)
+- [CI and GitHub Actions](CI-and-GitHub-Actions)
+- [Renovate](Renovate)
+- [Gitea](Gitea)
+- [Gitea runners](Gitea-Runners)
 
 ### Applications
-- [[Application Catalog]]
-- [[Home Assistant]]
-- [[Homepage]]
-- [[Immich]]
-- [[Vaultwarden]]
-- [[Media Stack]]
-- [[BirdNET-Go]]
-- [[Stirling PDF]]
-- [[Koito]]
-- [[AzerothCore WotLK]]
-- [[SkyFire MoP]]
-- [[Grimguzzler Registration]]
-- [[Wger]]
-- [[Invoice Ninja]]
-- [[Memos]]
+
+- [Application catalog](Application-Catalog)
+- [Home Assistant](Home-Assistant)
+- [Homepage](Homepage)
+- [Immich](Immich)
+- [Vaultwarden](Vaultwarden)
+- [Media stack](Media-Stack)
+- [BirdNET-Go](BirdNET-Go)
+- [Stirling PDF](Stirling-PDF)
+- [Koito](Koito)
+- [AzerothCore WotLK](AzerothCore-WotLK)
+- [Grimguzzler Registration](Grimguzzler-Registration)
+- [Wger](Wger)
+- [Invoice Ninja](Invoice-Ninja)
+- [Memos](Memos)
+- [Mosquitto MQTT](Mosquitto-MQTT)
+- [GPU Operator](GPU-Operator)
 
 ---
 

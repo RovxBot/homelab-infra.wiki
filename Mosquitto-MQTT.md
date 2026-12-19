@@ -36,7 +36,7 @@ The listener requires authenticated clients (`allow_anonymous false`). Credentia
 
 ## Network and authentication boundaries
 
-The ClusterIP service listens on TCP `1883`. Home Assistant operates with host networking for device discovery, so its source appears as a node/LAN address rather than an ordinary Pod IP. The repository declares an intended NetworkPolicy allowing BirdNET and the expected host-network source, but **Cilium enforcement remains disabled** (`policyEnforcementMode: never`).
+The ClusterIP service listens on TCP `1883`. Home Assistant operates with host networking for device discovery, so its source appears as a node/LAN address rather than an ordinary Pod IP. Broker credentials and topic ACLs protect access. The active Mosquitto overlay leaves its application ingress policy disabled. See [[Cilium]].
 
 Authentication and MQTT topic ACLs remain active independently of that policy setting. Restrict credentials to their intended integrations and do not expose port 1883 on the internet or add an unauthenticated listener as a diagnostic workaround.
 

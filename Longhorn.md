@@ -52,13 +52,13 @@ A node having spare raw disk capacity does not prove that three eligible replica
 
 V1 engine attachment depends on host-originated iSCSI. Longhorn's chart keeps `networkPolicies.restrictInternalTraffic: false` to preserve the existing Talos/Cilium compatibility path. It does not turn on Cilium policy enforcement.
 
-V1 instance managers host engine and replica processes with dynamically allocated data and rebuild ports. CSI uses local Unix sockets and node-mounted devices. Kubelet-mounted RWX NFS reaches a generated share-manager Service and relies on the manager recovery backend for lock reclaim. Qualify workload endpoint identity separately from the node-origin iSCSI and NFS paths before adding storage policy. The [Longhorn connectivity candidates and disposable fixture](https://github.com/RovxBot/homelab-infra/pull/2433) are staged outside production Flux roots. Runtime qualification is pending.
+V1 instance managers host engine and replica processes with dynamically allocated data and rebuild ports. CSI uses local Unix sockets and node-mounted devices. For RWX volumes, kubelet mounts NFS from a generated share-manager Service, and the manager recovery backend handles lock reclaim. Preserve node-origin iSCSI and NFS when changing network policy.
 
-Kubescape's image database and assessment evidence also use replicated Longhorn storage. Scanner/database updates have additional per-disk and filesystem headroom checks beyond normal PVC readiness.
+StackRox Central and Scanner V4 databases use replicated Longhorn storage. Check per-disk capacity, replica placement and recovery points before expanding the claims. See [[StackRox]].
 
 ## Backup and retention
 
-The weekly system backup uses `volume-backup-policy: always`; the guarded retention process preserves the latest completed remote volume recovery point and one successful system archive, including protected last copies for retired volumes.
+The enabled weekly system capture uses `volumeBackupPolicy: always`. The separate guarded retention job is suspended. Its policy preserves the latest completed remote volume recovery point and one successful system archive, including protected last copies for retired volumes. See [[Backup and Recovery]].
 
 Local snapshots retain short-term recovery points. Shared remote backup blocks are deleted only through Longhorn's native backup controllers, not direct object-store deletion. [[Backup and Recovery]] owns the schedules and recovery validation criteria.
 

@@ -49,25 +49,19 @@ The shared game-data volume holds extracted DBC/maps/vmaps/mmaps. Client extract
 
 Longhorn provides storage replication and off-site volume backups. Live filesystem captures do not automatically prove application-consistent MySQL recovery, so an isolated database restore is required before major schema changes. See [[Backup and Recovery]].
 
-### MySQL cutover verified, application restoration pending
+### MySQL configuration and recovery
 
-Independent recovery acceptance on 12 December 2026 at 20:41 ACDT verified 527 tables across four databases and three healthy read-write replicas on each Longhorn volume. [Recovery acceptance evidence](https://github.com/RovxBot/homelab-infra/issues/2498#issuecomment-7649732380)
+The `wotlk-mariadb` StatefulSet runs MySQL 8.0. The RWO Longhorn claim `wotlk-mysql-data` supplies the `mysql` subdirectory mounted at `/var/lib/mysql`. Cilium policy restricts database ingress to approved workload identities. The separate staging Deployment is configured with zero replicas.
 
-[Phase 1](https://github.com/RovxBot/homelab-infra/pull/2509) was [accepted on 12 December 2026](https://github.com/RovxBot/homelab-infra/issues/2498#issuecomment-7650158229). Staging MySQL shut down cleanly in 1.71 seconds and the replacement volume detached. Production remained ready on the original volume with three read-write replicas.
-
-[Phase 2 PR #2510](https://github.com/RovxBot/homelab-infra/pull/2510) reconciled production MySQL onto `wotlk-mysql-data` with subPath `mysql` at `/var/lib/mysql`. Verification confirmed the replacement server identity, all 527 tables, authentication and grants, three healthy read-write replacement replicas, and enforcement of the production database network policy. The original volume is detached and retained. Both PVs remain Bound with Retain. The original production MySQL graceful shutdown log remains outstanding. [Phase 2 acceptance evidence](https://github.com/RovxBot/homelab-infra/issues/2498#issuecomment-7652145058)
-
-[Phase 3 PR #2512](https://github.com/RovxBot/homelab-infra/pull/2512) proposes restoring one replica each of authserver, worldserver and registration. Independent review and the final pre-merge health check are pending. Recover the shutdown log or record the owner's acknowledgement of the evidence gap before merge. Staging remains scaled to zero with deny-all isolation. The six WoTLK and two Longhorn CronJobs remain suspended.
-
-Merging phase 3 allows the game server init containers to write before readiness and crosses the database rollback boundary. Once writes resume, returning to the original volume requires a reviewed reconciliation or recovery plan that accounts for changes made on the replacement. Reverting the PVC reference alone is unsafe. The PR records the startup log, game login, world entry, registration, SOAP and monitoring checks for rollout acceptance.
+For a database restore, select a completed B2 recovery point and restore it into a separate Longhorn volume. Verify schema and table inventory, application authentication and volume replica health before planning a production recovery. Follow the [MySQL recovery runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/wotlk-mysql-b2-restore.md).
 
 ## Deployment and operational boundaries
 
-The realm currently uses one legacy worldserver and one authserver Deployment. A separate [ToCloud9 clustering design](https://github.com/RovxBot/homelab-infra/blob/main/apps/wotlk/CLUSTERING.md) describes a possible controlled cutover. **It is not the current running architecture.** Scaling the legacy worldserver directly is not a supported substitute for that gateway and coordination design.
+The realm uses one worldserver and one authserver Deployment. Run the worldserver as a singleton so a single process owns live realm state.
 
 GitHub Actions builds the server images and opens an image-reference PR after build/smoke tests. A built or published image does not deploy itself; the reviewed GitOps change must reconcile to the running cluster. See [[CI and GitHub Actions]].
 
-The namespace also contains scheduled maintenance manifests. Their presence must not be interpreted as approval to start destructive or data-migrating Jobs manually. The weekly restart is a deliberate maintenance operation with separate scoped ServiceAccount permissions.
+The namespace also contains scheduled maintenance manifests. Their presence must not be interpreted as approval to start destructive or data-migrating Jobs manually. The weekly restart is suspended. Its ServiceAccount is scoped to the planned maintenance operation.
 
 ## Operate
 

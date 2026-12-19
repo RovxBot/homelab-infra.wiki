@@ -4,13 +4,6 @@
 
 `cooked-k8s` is a bare-metal Talos Kubernetes cluster that runs application workloads and its own infrastructure services. GitHub and Flux own desired state; Kubernetes controllers handle placement and reconciliation; independent recovery material is retained outside the cluster.
 
-## Design goals
-
-- **Recoverable:** avoid depending on a failed in-cluster service to restore the cluster.
-- **Understandable:** keep application, platform, networking and identity responsibilities distinct.
-- **Conservative:** protect storage replicas, node capacity and critical controllers during upgrades.
-- **Auditable:** treat Git, CI and dated acceptance evidence as part of operations.
-
 ## Architecture
 
 ```mermaid
@@ -25,10 +18,10 @@ flowchart TD
     Apps -->|PVCs| Storage
     Edge[Cloudflare Tunnel / OCI edge] -->|selected routes| Apps
     Storage -->|remote backups| B2[Backblaze B2]
-    Health[Gatus / diagnostics] -->|observations| API
+    Health[Gatus / Zabbix / diagnostics] -->|observations| API
 ```
 
-The arrows describe control, traffic and data paths—not an assumption that every application is publicly reachable. Cilium provides pod connectivity, while kube-proxy retains Kubernetes service routing.
+Cilium connects Pods over the node network. kube-proxy routes Kubernetes Services. Cloudflare and the OCI edge forward requests to selected applications.
 
 ## Responsibilities
 
@@ -41,19 +34,21 @@ The arrows describe control, traffic and data paths—not an assumption that eve
 | Longhorn | Replicated Kubernetes persistent volumes |
 | Edge | Approved private and public access paths |
 | Entra, PSA, Kyverno | Human identity and preventive workload controls |
-| Kubescape, Gatus | Assessments, freshness and operational health |
+| StackRox | Deployment and image assessment |
+| Gatus, Zabbix, Upptime | Availability and telemetry |
+| Private DNS | Opt-in internal names for certificate-backed services |
 
 ## Failure boundaries
 
 Three control-plane nodes preserve quorum under an individual control-plane failure; five workers supply general workload capacity. All eight nodes can contribute Longhorn disks, so losing a node can affect both computing and storage placement.
 
-A failed application is distinct from a failed node, broken networking, or loss of a remote backup credential. Restoring Kubernetes from Git does **not** restore databases, media files or secrets by itself. [[Backup and Recovery]] explains the layers.
+GitOps reconstructs Kubernetes resources. Databases, media files and bootstrap credentials have separate [backup and recovery paths](Backup-and-Recovery).
 
-## Design decisions
+## Management and ownership
 
-Kubernetes nodes use Talos rather than a general-purpose SSH-managed Linux distribution. Cilium runs as the primary CNI with `policyEnforcementMode: never`; NetworkPolicies are not an enforced isolation boundary. Monitoring uses Gatus, Upptime and targeted diagnostics rather than a large Prometheus/Grafana/Loki stack.
+Talos nodes are managed through the Talos API. Cilium uses `policyEnforcementMode: default`, which enforces each traffic direction when an active policy selects the endpoint. The private resolver and StackRox Central use scoped policies. [Cilium](Cilium) · [Private DNS](Private-DNS)
 
-GitHub stays outside the cluster as the infrastructure GitOps source, while self-hosted Gitea serves independent development workflows. High-risk upgrades and workload security exceptions are reviewed separately from routine maintenance.
+GitHub hosts the infrastructure source that Flux reconciles. The lab also runs Gitea for its independent development and CI workflows. Talos machine configuration and OCI Terraform are managed separately from the Kubernetes GitOps graph.
 
 ## Where to go next
 

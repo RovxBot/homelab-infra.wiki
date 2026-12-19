@@ -52,7 +52,7 @@ Jellyfin has an intended public route through the OCI WireGuard/public-edge conf
 
 The other media applications have their own Cloudflare Tunnel routes where declared. Cloudflare routing is not equivalent to application authorisation; API tokens and application-specific credentials must remain protected. Refer to [[Cloudflare Tunnel]] for the current hostname-to-Service mapping and [[Network Architecture]] for exposure decisions.
 
-Cilium policies are not actively enforced in this cluster (`policyEnforcementMode: never`). NetworkPolicy resources and trusted-LAN placement should not be represented as additional isolation guarantees.
+Media workloads use cluster Services for internal requests and native application authentication where configured. The active media overlay leaves its application-specific policies disabled. See [[Cilium]].
 
 ## Changes and upgrades
 

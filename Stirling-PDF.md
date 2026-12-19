@@ -49,13 +49,9 @@ Entra membership change alone. Existing tenant sign-in policies govern MFA.
 | Redirect URI (Web) | `https://stirling.cooked.beer/login/oauth2/code/entra` |
 | Username claim | `email` |
 | Requested scopes | `openid profile email` |
-| Client secret expires | 16 October 2027, Adelaide time |
 
-Native OAuth2 login is required on routes that handle documents; the backend
-enforces authentication even if Cilium policy enforcement is disabled.
-The email claim is available in Entra's UserInfo response; `preferred_username`
-is only present in the ID token and fails this upstream UserInfo lookup.
-Password sign-in is disabled. The shared OAuth2 Proxy is removed. Native
+The application requires native OAuth2 login for document routes. Stirling reads
+the `email` claim from Entra UserInfo. Password sign-in is disabled. Native
 Stirling API keys authenticate API requests directly and should be treated
 as account credentials. Scanner and signature links retain upstream access
 semantics; avoid distributing document links beyond their intended recipients.
@@ -82,7 +78,7 @@ which the official image does not ship. Paid integrations and enterprise
 controls need the corresponding Stirling licence. The generated cooked.beer
 server signing certificate is self-signed, not publicly trusted.
 
-Analytics and optional telemetry integrations remain disabled. Maintain deployment settings through [`apps/stirling-pdf/settings.env`](https://github.com/RovxBot/homelab-infra/blob/main/apps/stirling-pdf/settings.env) in Git.
+Analytics and optional telemetry integrations are disabled. Maintain deployment settings through [`apps/stirling-pdf/settings.env`](https://github.com/RovxBot/homelab-infra/blob/main/apps/stirling-pdf/settings.env) in Git.
 Environment variables override settings saved by administrators in the UI.
 
 ## Storage and health
@@ -91,8 +87,8 @@ One 20 GiB Longhorn PVC persists `/configs`, `/storage`, `/customFiles`,
 `/pipeline`, and `/logs`. Retain `/configs` alongside documents: it holds the
 database, account records, and signing keys. Namespace and PVC pruning is
 disabled to retain data during rollback. Never delete the namespace as a
-rollback procedure. Existing weekly Longhorn backups use
-`volume-backup-policy: always`; backup schedules and targets are unchanged.
+rollback procedure. The weekly Longhorn system archive includes volume data through
+`volumeBackupPolicy: always`.
 
 The single replica uses Recreate for its RWO volume, so rollouts briefly
 interrupt service. The application runs without root or capabilities, with
@@ -120,36 +116,14 @@ reconciles `main`. The full image's first pull can take several minutes.
 Cloudflare routes `stirling.cooked.beer` to the Stirling Service on port 80;
 only the authenticated native application is exposed on container port 8080.
 
-The 16 October 2026 migration recorded Longhorn snapshot
-`stirling-before-native-entra-20261016` was taken for volume
-`pvc-a7bfc77f-42e8-4d15-93dc-f77f4b6d8836`. This is a historical recovery point, not a claim of current backup freshness.
-Upstream's `STIRLING_ORG_OWNER_BREAK_GLASS` can recover ownership to an existing
-native user: temporarily set it to that user's exact username and restart.
-It promotes the selected user and transfers ownership at startup. Verify the
-new owner, then remove the variable immediately and restart through GitOps.
-Do not leave ownership recovery enabled during normal operation. Remove the
-unused bootstrap `admin` account after ownership has been transferred. The
-initial migration completed this transfer and removed that bootstrap account;
-no ownership recovery variable remains in normal configuration.
+For ownership recovery, temporarily set `STIRLING_ORG_OWNER_BREAK_GLASS` to the exact username of an existing intended owner and apply a reviewed restart. Verify ownership in the admin UI, then remove the setting and restart through GitOps. Normal operation uses the native Entra-backed owner account.
 
-Verify fresh Entra sign-in, Sam's administrator/owner status, Rachael's standard
-SSO account, rejection of unauthenticated document APIs, healthy monitoring,
-and merge/split, image conversion, Office-to-PDF, and OCR. Record separately
-whether each user has actually completed a browser login.
+After a rollout, verify fresh Entra sign-in, native role assignment, authenticated document processing and rejection of unauthenticated document requests.
 
 For failures, revert the affected Git change while retaining the namespace,
 PVC, encrypted Secret, and identity resources. Never disable authentication
 to work around an OIDC problem. A schema-changing upgrade may require the
 matching database snapshot as well as an image rollback.
-
-## Historical verification (16 October 2026)
-
-Sam completed native Entra sign-in and the admin UI confirmed Organisation
-Owner. Rachael was pre-provisioned as an enabled SSO Member with Editor and
-Processor capabilities; her personal browser login has not been exercised.
-Authenticated merge, split, image-to-PDF, PDF-to-image, LibreOffice DOCX-to-PDF,
-HTML-to-PDF, and OCR tests passed, including page counts and extracted text.
-The API credential used for verification was retired afterward.
 
 ## Secret rotation
 
@@ -178,10 +152,6 @@ print decrypted credentials or commit plaintext secrets.
 | OCR/conversion errors | Full-image tools, processing scratch space and workload logs |
 | Libraries disappear after restart | Persistent `/configs` and `/storage` mounts |
 | Upgrade breaks existing data | Application migration notes and backup/restore proof |
-
-## Procedure provenance
-
-Consolidated from [stirling-pdf-entra](https://github.com/RovxBot/homelab-infra/blob/4468df762841f1341d1e1061f25f0e0b29da67e0/docs/runbooks/stirling-pdf-entra.md) under [documentation cleanup PR](https://github.com/RovxBot/homelab-infra/pull/2314). These immutable sources preserve the original observations and rollback context; this documentation edit performs no deployment or new runtime qualification.
 
 ## Related pages
 

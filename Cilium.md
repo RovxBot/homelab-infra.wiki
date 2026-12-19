@@ -2,7 +2,7 @@
 
 [Home](Home) / [Network Architecture](Network-Architecture) / **Cilium**
 
-Cilium is the primary Kubernetes Container Network Interface in `cooked-k8s`. It provides pod connectivity through a Geneve overlay while kube-proxy continues handling Service networking. Network-policy enforcement is intentionally disabled.
+Cilium is the primary Kubernetes Container Network Interface in `cooked-k8s`. It provides pod connectivity through a Geneve overlay while kube-proxy continues handling Service networking. Cilium enforces active policy on selected endpoints and traffic directions.
 
 | Property | Configuration |
 | --- | --- |
@@ -11,7 +11,7 @@ Cilium is the primary Kubernetes Container Network Interface in `cooked-k8s`. It
 | Routing | Tunnel / Geneve, UDP 6081 |
 | Pod IPAM | Cluster pool `10.245.0.0/16`, /24 allocations |
 | kube-proxy replacement | Disabled |
-| Policy enforcement | `never` |
+| Policy enforcement | `default` |
 
 ## How the dataplane works
 
@@ -26,13 +26,9 @@ flowchart LR
 Cilium installs the primary CNI configuration. The standard CNI portmap plugin is chained for workloads that require narrow HostPort behaviour; this does not imply kube-proxy replacement or a broader HostPort migration.
 
 Cilium is the primary CNI for `cooked-k8s`. It uses Geneve on UDP `6081` and
-the `10.245.0.0/16` Pod CIDR. Talos has `cni: none`; Flannel, the temporary
-`CiliumNodeConfig` selector and migration labels are intentionally absent.
+the `10.245.0.0/16` Pod CIDR. Talos sets `cni: none` so Flux can manage the Cilium installation.
 
 Talos supplies the existing bpffs and cgroup mounts; Cilium does not mount them itself. L7 proxy, Hubble, Envoy and chart Prometheus integrations are disabled. The operator uses two replicas.
-
-This is a steady-state runbook. Do not recreate the historical dual-overlay
-procedure, Flannel resources or migration labels.
 
 ## Health gate
 
@@ -79,9 +75,7 @@ kubelet configuration is the source of the advertised address.
 
 ## Deliberate boundaries
 
-- `policyEnforcementMode: never` is intentional. Do not enable `default` or
-  add generic default-deny policies until namespace-specific dependency rules
-  have been designed and tested.
+- Keep `policyEnforcementMode: default`. An endpoint direction becomes isolated when an applied policy selects it. Review active selectors and shared dependencies before introducing a first ingress or egress restriction.
 - Kube-proxy remains enabled. `cni.chainingMode: portmap` is intentional so
   the WotLK auth/world listeners use narrow `hostPort` mappings; do not
   enable Cilium's kube-proxy replacement merely to obtain HostPort support.
@@ -95,28 +89,17 @@ kubelet configuration is the source of the advertised address.
 - Cilium changes remain maintenance-window work. Validate Cilium peer health,
   Flux and Longhorn after every change.
 
-## Follow-up: NetworkPolicy project
+## Network policy
 
-On 6 December 2026 ACDT, Flux pruned 44 Kubernetes NetworkPolicies and six
-CiliumNetworkPolicies. The only active policy is `policy-check/default-deny`.
-Only `policy-check` carries the bootstrap label, and all eight agents continue
-to report `never`. The staged workload policies remain in Git for individual
-qualification. [Staging and acceptance](https://github.com/RovxBot/homelab-infra/pull/2437)
+Cilium uses `policyEnforcementMode: default`. A live policy selects Pods by identity and isolates their ingress, egress or both. When several policies select the same endpoint, their allowances combine. Verify matching labels, Service translation and permitted dependencies when troubleshooting a denied connection.
 
-The proposed first enforcement phase is scoped to the `policy-check` boundary.
-Before approval, verify cold DNS and API identity behavior and rehearse recovery
-independently of Flux and cluster DNS. Qualify the MCP endpoint policies in a
-separate promotion after the foundation is accepted. [Rollout gates](https://github.com/RovxBot/homelab-infra/issues/2350)
+The [private DNS resolver](Private-DNS), Central ingress, private MCP origins and WotLK MySQL use scoped policies. Workload policy files enter the cluster through the relevant Flux owner. Follow the [network policy runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/networkpolicy-rollout.md) when changing a policy.
 
-Kube-proxy must use `--cluster-cidr=10.245.0.0/16`, matching Cilium's
-workload range. Its Talos recovery patch and the guarded live DaemonSet rollout
-are maintained in the private `TalosConfigs` repository. Talos's separate
-legacy `10.244.0.0/16` Node-CIDR allocation setting is intentional and must
-not be changed as incidental Cilium cleanup.
+Kube-proxy uses `10.245.0.0/16` as its cluster CIDR to match the Cilium workload pool. Talos maintains its separate node CIDR allocation in the private machine configuration.
 
-### CoreDNS workload boundary
+### CoreDNS traffic
 
-Kube-proxy translates the kube-dns Service on UDP and TCP 53 to CoreDNS Pods. CoreDNS uses the Kubernetes API for discovery and the local Talos DNS stub for forwarded queries. Kubelet probes use TCP 8080 and 8181. The prepared candidate leaves ingress and egress non-isolating. Before enforcing it, qualify cold discovery, both backend placements, the local forwarding path and the metrics consumer inventory. [CoreDNS preparation and qualification](https://github.com/RovxBot/homelab-infra/pull/2430)
+The kube-dns Service translates UDP and TCP 53 to CoreDNS Pods. CoreDNS uses the Kubernetes API for Service discovery and the local Talos DNS stub for forwarded queries. Kubelet checks CoreDNS on TCP 8080 and 8181.
 
 ## Integration boundaries
 
@@ -143,11 +126,7 @@ Expect the Cilium and kube-proxy DaemonSets to have Ready instances on all inten
 | HostPort fails | CNI portmap chaining and host port collision |
 | Service traffic fails | kube-proxy and Service endpoints |
 | Volume attachment fails | Talos host iSCSI and Longhorn network dependencies |
-| NetworkPolicy appears ineffective | Intentional `policyEnforcementMode: never` |
-
-## Procedure provenance
-
-Consolidated from [cilium-primary-operations](https://github.com/RovxBot/homelab-infra/blob/4468df762841f1341d1e1061f25f0e0b29da67e0/docs/runbooks/cilium-primary-operations.md), [cilium-dual-overlay-migration](https://github.com/RovxBot/homelab-infra/blob/4468df762841f1341d1e1061f25f0e0b29da67e0/docs/runbooks/cilium-dual-overlay-migration.md) under [documentation cleanup PR](https://github.com/RovxBot/homelab-infra/pull/2314). These immutable sources preserve the original observations and rollback context; this documentation edit performs no deployment or new runtime qualification.
+| NetworkPolicy appears ineffective | Check Flux ownership, whether selectors match the endpoint, and which direction is isolated |
 
 ## Related pages
 

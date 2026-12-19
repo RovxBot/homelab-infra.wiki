@@ -30,7 +30,7 @@ The manifest uses `Recreate` rollout strategy to avoid simultaneous writers to t
 
 The `memos-data` claim contains SQLite and local application state. The mounted data directory must be preserved across image changes, recovery and migration. The application provides its own authentication model; the current manifest does not establish a dedicated Entra OIDC integration. HTTPS transport is supplied by Cloudflare Tunnel, which is **not** a substitute for application authorisation.
 
-The namespace's NetworkPolicy declares intended Cloudflare and Gatus ingress, but it is documentary while Cilium uses `policyEnforcementMode: never`. Do not describe this as enforced network isolation.
+Cloudflare Tunnel carries user requests and Gatus reaches the service for health checks. The active Memos overlay leaves its application ingress policy disabled. See [[Cilium]].
 
 ## Operate
 

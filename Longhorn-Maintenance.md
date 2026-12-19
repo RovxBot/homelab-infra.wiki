@@ -48,11 +48,11 @@ The health script is read-only. It incorporates the primary-CNI, node-address, F
 
 ### Manual recovery captures
 
-**Pending merge:** [PR #2321](https://github.com/RovxBot/homelab-infra/pull/2321) implements batch 1 of [#2296](https://github.com/RovxBot/homelab-infra/issues/2296), replacing the two fixed-date pre/post-upgrade examples with one reusable, manually reviewed procedure in the existing backup runbook. See the [proposed procedure at `64482e0d`](https://github.com/RovxBot/homelab-infra/blob/64482e0d74f130ca7899054e9b34321937a498d7/docs/runbooks/longhorn-volume-backups.md) and the PR's retained static validation: 88 Longhorn regression tests passed, reverse references checked, and Longhorn/node-disk/Flux renders byte-identical. Until merge, the `main` runbook remains the published procedure; hosted CI was not awaited, and no new live backup or restore acceptance is claimed.
+Use the [volume backup runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/longhorn-volume-backups.md) for pre- and post-upgrade captures.
 
-The replacement retains `volumeBackupPolicy: always`, a new phase/UTC/suffix name for each capture, explicit pre/post purpose and expected-version labels, and server-side dry-run before deliberate creation. Pre-maintenance capture requires healthy three-replica placement, an available backup target, source snapshots after capture start and within 24 hours, and isolated Gatus/SQLite restore verification with original claims preserved. Post-upgrade capture additionally requires manager, engine, replica and all RWX export convergence to the reviewed target version with healthy original applications and claims.
+The procedure uses `volumeBackupPolicy: always`, a new phase/UTC/suffix name for each capture, explicit pre/post purpose and expected-version labels, and server-side dry-run before deliberate creation. Pre-maintenance capture requires healthy three-replica placement, an available backup target, source snapshots after capture start and within 24 hours, and isolated Gatus/SQLite restore verification with original claims preserved. Post-upgrade capture additionally requires manager, engine, replica and all RWX export convergence to the reviewed target version with healthy original applications and claims.
 
-The original [pre-upgrade](https://github.com/RovxBot/homelab-infra/blob/844e457dec2c5929cc4b164916dd6794d2f15eaf/ops/longhorn/pre-upgrade-system-backup.yaml) and [post-upgrade](https://github.com/RovxBot/homelab-infra/blob/844e457dec2c5929cc4b164916dd6794d2f15eaf/ops/longhorn/post-upgrade-system-backup.yaml) manifests remain in immutable Git history. Historical completion of those captures and restore gates is **unverified**. Reverting the source consolidation does not require replaying old names or changing live backups, archives or retention. The separate [credential-verification manifest](https://github.com/RovxBot/homelab-infra/blob/main/ops/longhorn/credential-verification-system-backup.yaml) retains `volumeBackupPolicy: disabled` for its metadata-only purpose; it cannot satisfy data-inclusive maintenance gates.
+The [credential-verification manifest](https://github.com/RovxBot/homelab-infra/blob/main/ops/longhorn/credential-verification-system-backup.yaml) captures metadata with `volumeBackupPolicy: disabled`. Use a data-inclusive archive for maintenance recovery.
 
 ### Engine upgrade sequence
 
@@ -73,10 +73,6 @@ A stale attachment is likewise not automatically safe to remove. Confirm that no
 ### RWX volumes
 
 Longhorn RWX volumes use NFS share-manager pods backed by replicated block storage. After engine work or a share-manager failure, verify the export, actual client mounts and application I/O before treating the volume as recovered. Avoid refreshing several RWX exports concurrently.
-
-### Disposable policy qualification
-
-Use isolated RWO and RWX claims and fresh test backup credentials. Verify detach and reattach on a different node, replica replacement, resize, snapshot and restore to a new claim. Compare recovered bytes against a pre-fault reference, and measure RWX lock recovery while restoring the last-known-good policy boundary. Follow the [staged storage fixture and test matrix](https://github.com/RovxBot/homelab-infra/tree/83753e37c7f3998f8675c1055124c0dd4ea40646/ops/network-policy/storage-qualification). Runtime qualification is pending.
 
 ## Verify completion
 

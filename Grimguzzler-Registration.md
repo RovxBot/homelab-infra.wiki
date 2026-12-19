@@ -2,12 +2,12 @@
 
 [Home](Home) / [Application Catalog](Application-Catalog) / [AzerothCore WotLK](AzerothCore-WotLK) / **Grimguzzler Registration**
 
-Grimguzzler Registration is the account-management frontend for the AzerothCore 3.3.5a realm. It supplies the website for account registration and selected in-game account or character services, connecting to AzerothCore's authentication database and internal SOAP interface.
+Grimguzzler Registration provides account registration and character services for the AzerothCore 3.3.5a realm. The Deployment is configured with zero replicas while registration is unavailable.
 
 | Property | Current design |
 | --- | --- |
 | Namespace | `wotlk` |
-| Workload | `grimguzzler-registration` Deployment, one replica |
+| Workload | `grimguzzler-registration` Deployment, zero replicas |
 | Public route | `https://grimguzzler.cooked.beer` via Cloudflare Tunnel |
 | Realm displayed | Grim Guzzler, WoW 3.3.5a build 12340 |
 | Database | Existing `wotlk-mariadb` authentication/character data |
@@ -20,7 +20,7 @@ Grimguzzler Registration is the account-management frontend for the AzerothCore 
 flowchart TD
     User[Web visitor] --> CF[Cloudflare HTTPS]
     CF --> Reg[Registration frontend]
-    Reg -->|Authenticated DB access| DB[(AzerothCore MariaDB)]
+    Reg -->|Authenticated DB access| DB[(AzerothCore MySQL)]
     Reg -->|Service-only SOAP| SOAP[WotLK worldserver]
     Reg -->|Invite code| Gate[Registration policy]
 ```
@@ -52,13 +52,13 @@ kubectl -n wotlk get deployment wotlk-worldserver
 kubectl -n wotlk get pods
 ```
 
-Check the HTTPS landing page, a deliberately scoped registration test and expected realm access. Ordinary read-only Kubernetes checks cannot prove that account creation, SRP6 password handling or privileged SOAP operations are correct.
+With the Deployment disabled, expect zero replicas and no serving endpoints. When enabling the frontend, verify the HTTPS landing page, a scoped account registration and a realm login.
 
 ### Changes and recovery
 
 1. Review the PHP configuration and store catalog changes against the deployed AzerothCore modules.
 2. Confirm database recovery coverage and the impact of any registration/schema operation.
-3. Merge the reviewed GitOps and image changes; check the frontend and WotLK worldserver independently.
+3. Deploy the reviewed image and configuration through GitOps, then check the frontend and WotLK worldserver independently.
 4. Test authorised account creation and a targeted login, then retire any disposable accounts using approved application administration.
 
 Recover the frontend's configuration from GitOps and its credentials from SOPS. Restore the realm database from a verified recovery point only through the WotLK recovery procedure; a healthy registration page does not prove the character database is intact.

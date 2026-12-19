@@ -82,7 +82,7 @@ Prefer a narrowly reviewed permission fix to adding `cluster-admin`.
 
 ## Related pages
 
-- [[Microsoft Entra ID]] · [[Identity and Access]] · [[Kubernetes]] · [[Kubescape]]
+- [[Microsoft Entra ID]] · [[Identity and Access]] · [[Kubernetes]] · [[StackRox]]
 - [Human RBAC](https://github.com/RovxBot/homelab-infra/blob/main/infra/access/entra-oidc-rbac.yaml).
 - [Diagnostics RBAC](https://github.com/RovxBot/homelab-infra/blob/main/infra/kubernetes-mcp/rbac.yaml).
-- [Assessment RBAC](https://github.com/RovxBot/homelab-infra/blob/main/infra/kubescape/recurring/rbac.yaml).
+- [Portal RBAC](https://github.com/RovxBot/homelab-infra/blob/main/infra/kubernetes-mcp/portal/rbac.yaml).

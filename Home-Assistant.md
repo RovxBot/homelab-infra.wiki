@@ -37,7 +37,7 @@ BirdNET-Go receives selected camera microphone audio and sends observation event
 
 AirTouch uses a reviewed, pinned custom integration with a compatibility/reliability patch. Installation occurs through a controlled init process that fetches the approved source revision and verifies the installed patch marker.
 
-The patch addresses Home Assistant 2026.11 API changes, stale controller state, reconnect and command acknowledgement behaviour, zone discovery and timer lifecycle. An incompatible upstream or Home Assistant update must not be promoted simply because the container image is available.
+The pinned AirTouch integration handles controller reconnects, command acknowledgement, zone discovery and timer lifecycle. Run the integration tests when changing the Home Assistant image or integration revision.
 
 The [AirTouch patch README](https://github.com/RovxBot/homelab-infra/blob/main/apps/home-assistant/patches/README.md) owns exact source pins, compatibility conditions and the corresponding test procedure.
 

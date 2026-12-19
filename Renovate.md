@@ -37,7 +37,7 @@ Routine patches, digests, pins and digest pins share `renovate/weekly-maintenanc
 
 `updateNotScheduled: false` and `rebaseWhen: conflicted` reduce refreshes outside Monday; they do not promise an immutable commit or a single CI execution. Conflicts, fresh Monday releases, Dashboard retry/rebase, security fixes and branch protection can require another head. Main requires up-to-date branches; renew stale reviews and require fresh checks after rebasing. Prefer the individual retry/rebase checkbox or `rebase` label. GitHub's Update branch button can leave a human commit that Renovate treats as an edited PR; avoid Dashboard rebase-all.
 
-When replacing an old proposal, verify the successor contains the intended pinned dependency and preserve deliberate manual commits before retiring the old branch. The old November queue and lookup counts are historical, not a current to-do list.
+When replacing an old proposal, verify the successor contains the intended pinned dependency and preserve deliberate manual commits before retiring the old branch.
 
 ## High-risk and exceptional updates
 
@@ -64,11 +64,9 @@ Grouped application upgrades can contain related supporting components, but grou
 - Immich server/machine-learning use matching stable `vX.Y.Z` application tags and distinct image digests. `scripts/ci/check_immich_versions.py` rejects partial upgrades. If publication or lookup lags, wait for both images and refresh; do not relax the validator.
 - GitHub vulnerability alerts bypass the ordinary schedule/approval queue and remain isolated, labelled `security` and manually merged. This is not a promise to discover every container vulnerability.
 
-## Scanner and database ownership
+## StackRox dependencies
 
-Kubescape's scanner build inputs, internal scanner image and verified Grype database artifacts have their **own release and qualification workflows**. Ordinary maintenance PRs cannot silently change these security-sensitive inputs.
-
-A scanner candidate needs an explicit dispatch on a reviewed ref, verified build inputs and candidate evidence before a separate promotion decision. Discovery of a newer Go version or scanner image is not proof of successful build, compatibility or production acceptance.
+Review the StackRox operator chart, operand images, policies and capacity together when upgrading the assessment platform. The [StackRox runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/stackrox.md) describes the coordinated pins and verification steps.
 
 ## CI checks and safe merging
 
@@ -89,27 +87,15 @@ For the most predictable maintenance cycle, review and merge the current weekly 
 
 ### Immutable output and lookup ownership
 
-Pipeline-produced digests are promoted by their owning workflow, including Gitea toolchain/backup, wowdecomp toolchain, Kubernetes MCP, MoP, WotLK and registration images. Gitea toolchain changes must coordinate runner/admission configuration, backup jobs and restore tools. Cilium OCI maintenance remains separate; generated Flux bootstrap YAML is excluded and digest-checked. Gitea rootless tag/digest updates use their atomic regex manager; the Terraform image regex retains its own scope.
+Pipeline-produced digests are promoted by their owning workflow, including Gitea toolchain/backup, wowdecomp toolchain, Kubernetes MCP, Zabbix MCP, WotLK and registration images. Gitea toolchain changes must coordinate runner/admission configuration, backup jobs and restore tools. Cilium OCI maintenance remains separate; generated Flux bootstrap YAML is excluded and digest-checked. Gitea rootless tag/digest updates use their atomic regex manager; the Terraform image regex retains its own scope.
 
 Do not add floating `latest` tags to suppress lookup failures. A missing tag, failed token challenge and edge/WAF rejection are different failures. Inspect the exact hosted lookup request/status before changing authentication. A 401 needs token-challenge/package-access investigation; an edge 403 needs proxy/WAF investigation. If private upstream tracking is deliberately restored, use a narrowly scoped hosted package-read credential; never commit it or revive the retired Actions Renovate PAT.
-
-The dedicated OpenBrew SQL mirror output and its Renovate entry are proposed for removal in [PR #2330](https://github.com/RovxBot/homelab-infra/pull/2330), following permanent application retirement. Generic identity-image review and database-major migration protections remain. No dependency upgrade or replacement image lookup is needed for retirement.
 
 ### Local validation
 
 Use the Renovate version pinned by the CI workflow when running the strict validator and native `.github/tests/renovate-policy.test.cjs` suite. The policy tests resolve actual presets, extraction, matching, grouping and Adelaide schedule behaviour. Run `python3 scripts/ci/check_immich_versions.py` for an Immich manifest change. Documentation edits do not require a fresh dependency lookup or image build.
 
 An optional read-only `--platform=local --dry-run=lookup` can capture discovery evidence. Set `RENOVATE_LOOKUP_LOG` to its completed JSON debug log for the policy test's effective-branch checks. Disabled raw candidates are not resulting branches. A local lookup neither creates PRs nor tests the hosted scheduler, Dashboard approval, vulnerability-alert delivery or next Monday's merge.
-
-### Historical maintenance evidence
-
-The [23 November narrative](https://github.com/RovxBot/homelab-infra/blob/4468df762841f1341d1e1061f25f0e0b29da67e0/docs/maintenance/renovate-2026-11-23.md) records the original failed heads, Actions runs and then-pending gates. Its scanner Dockerfile failures were pre-build integrity rejections, not evidence that a newer Go release was incompatible. Those historical checks do not establish today's runtime qualification. Retained evidence includes the [deterministic maintenance fixture](https://github.com/RovxBot/homelab-infra/blob/main/.github/tests/fixtures/renovate-2026-11-23.json) and [Koito registry/source inspection](https://github.com/RovxBot/homelab-infra/blob/main/docs/maintenance/koito-0.21.1-image-inspection.json).
-
-`docs/runbooks/renovate-operations.md` is temporarily retained unchanged because the separately gated Kyverno activation generator still reads it and its staged patch references it. Current human-facing operation belongs here. Retire that source only with the consuming activation tooling in its own workstream.
-
-## Procedure provenance
-
-Consolidated from [renovate-operations](https://github.com/RovxBot/homelab-infra/blob/4468df762841f1341d1e1061f25f0e0b29da67e0/docs/runbooks/renovate-operations.md), [renovate-2026-11-23](https://github.com/RovxBot/homelab-infra/blob/4468df762841f1341d1e1061f25f0e0b29da67e0/docs/maintenance/renovate-2026-11-23.md) under [documentation cleanup PR](https://github.com/RovxBot/homelab-infra/pull/2314). These immutable sources preserve the original observations and rollback context; this documentation edit performs no deployment or new runtime qualification.
 
 ## Troubleshoot
 
@@ -118,11 +104,11 @@ Consolidated from [renovate-operations](https://github.com/RovxBot/homelab-infra
 | No Monday PR | Hosted App execution window and eligible updates |
 | Excessive PR churn | Grouping rules, conflicts and review order |
 | Update fails CI | Original failed job, not downstream summary only |
-| Scanner proof rejected | Source/Dockerfile evidence and separate candidate process |
+| StackRox upgrade blocked | Operator and operand pins, admission policy and available capacity |
 | Application breaks after upgrade | Pin compatibility, workload state and reviewed rollback |
 
 ## Related pages
 
-- [[Flux GitOps]] · [[Kubescape]] · [[Home Assistant]] · [[Backup and Recovery]]
+- [[Flux GitOps]] · [[StackRox]] · [[Home Assistant]] · [[Backup and Recovery]]
 - [Renovate configuration](https://github.com/RovxBot/homelab-infra/blob/main/renovate.json).
 - [Repository CI](https://github.com/RovxBot/homelab-infra/blob/main/.github/workflows/ci.yml).

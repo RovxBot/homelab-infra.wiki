@@ -27,14 +27,14 @@ Cloudflare Tunnel carries selected HTTP services from `cloudflared` to ClusterIP
 | Pod routing | Geneve encapsulation, UDP 6081 |
 | Pod address pool | `10.245.0.0/16`, /24 per node |
 | Service handling | kube-proxy retained |
-| NetworkPolicy enforcement | Disabled intentionally |
+| Network policy enforcement | Cilium `default` mode, per direction on selected endpoints |
 | Cluster discovery | Kubernetes Services and cluster DNS |
 
-NetworkPolicy manifests, including declared default-deny policies, **do not** presently enforce isolation. Do not enable Cilium enforcement as a side effect of another project.
+Check the applied policy selectors and endpoint direction before relying on isolation. [Cilium](Cilium#network-policy) describes how active policies select workloads. The [private DNS resolver](Private-DNS) uses scoped Cilium access and forwards ordinary lookups to existing cluster DNS.
 
 ### Management and node networking
 
-Ordinary Pod API requests enter the Kubernetes Service on TCP 443 and reach control-plane backends on TCP 6443 after translation. Qualify local host and remote API-server identities independently. Cilium, kube-proxy, the Geneve underlay and management listeners use node networking. Kube-proxy reaches the API through the local KubePrism listener. WireGuard, node routes, upstream ACLs and credentials govern external management access. Host-network workloads can appear as node identities at workload endpoints. [API identity fixture and observed management paths](https://github.com/RovxBot/homelab-infra/pull/2429)
+Pods reach the Kubernetes API through Service TCP 443, which translates to control-plane TCP 6443. Kube-proxy reaches the API through the local KubePrism listener. Cilium, kube-proxy and the Geneve underlay use node networking. Host-network workloads can appear as node identities at workload endpoints. WireGuard routes, network ACLs and credentials govern external management access.
 
 ## Access boundaries
 
@@ -45,6 +45,7 @@ Ordinary Pod API requests enter the Kubernetes Service on TCP 443 and reach cont
 | WireGuard | Private connectivity and administration | Peer keys and route/firewall restrictions |
 | LAN NodePorts | Explicitly accepted internal integrations and recovery | Trusted LAN, app authentication and no WAN forwarding |
 | Kubernetes API | Administrative and controller access | Entra OIDC/certificates and RBAC |
+| Cloudflare MCP portal | Approved tools from internal and external upstreams | Cloudflare Access, upstream authentication and private Gateway routes |
 
 Cloudflare Access is enabled only for selected routes. Cloudflare Tunnel by itself does not provide user authentication. Immich and Jellyfin use application-level login at their direct OCI route.
 
@@ -52,7 +53,7 @@ Cloudflare Access is enabled only for selected routes. Cloudflare Tunnel by itse
 
 The NodePort inventory and accepted LAN exposure are documented by [ADR 0001](https://github.com/RovxBot/homelab-infra/blob/main/docs/decisions/0001-lan-nodeport-access.md). Common examples include Longhorn UI `30080`, Immich `30283`, Jellyfin `32096`, Gitea HTTP recovery `30301` and Git SSH `30222`.
 
-The ADR still contains a historical Home Assistant NodePort reference; the current [Home Assistant Service](https://github.com/RovxBot/homelab-infra/blob/main/apps/home-assistant/service.yaml) is `ClusterIP:8123`. Use live manifests when resolving any such discrepancy.
+Home Assistant uses a [ClusterIP Service on port 8123](https://github.com/RovxBot/homelab-infra/blob/main/apps/home-assistant/service.yaml) behind Cloudflare Tunnel.
 
 > [!WARNING]
 > LAN-reachable NodePorts must not be forwarded from the WAN or exposed by UPnP. New NodePorts require a reviewed dependency and documented exposure decision.
@@ -82,4 +83,5 @@ A healthy Service does not establish that its external DNS, reverse-proxy routin
 ## Related pages
 
 - [[Cilium]] · [[Cloudflare Tunnel]] · [[WireGuard]] · [[Oracle Cloud Infrastructure]]
+- [Cloudflare MCP Portals](Cloudflare-MCP-Portals) · [Certificate management](Certificate-Management)
 - [Accepted LAN exposure decision](https://github.com/RovxBot/homelab-infra/blob/main/docs/decisions/0001-lan-nodeport-access.md).

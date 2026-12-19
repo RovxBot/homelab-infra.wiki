@@ -39,7 +39,7 @@ The application and Nginx run as containers within one Deployment. Nginx forward
 
 Treat exported PDFs, attachments, invoice numbers and client information as sensitive business records. Do not expose transaction details or plaintext environment variables in public GitHub issues. The Cloudflare route establishes HTTPS transport; the application remains responsible for sign-in and role enforcement. The current manifest does not establish a dedicated Entra OIDC integration—do not describe one without an explicit implementation.
 
-Kubernetes NetworkPolicies currently document proposed MySQL/Redis ingress but are **not enforced** by Cilium (`policyEnforcementMode: never`). Database and application authentication remain necessary irrespective of network location.
+Invoice Ninja reaches MySQL and Redis through cluster Services and authenticates with application credentials. The active overlay leaves the application-specific network policies disabled. See [[Cilium]].
 
 ## Backup and recovery
 

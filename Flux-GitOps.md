@@ -87,21 +87,15 @@ operation, not a Renovate update.
 
 ### Bootstrap network policies
 
-The generated bootstrap NetworkPolicies provide namespace-wide egress, intra-namespace ingress, metrics ingress and notification ingress. Their allowances are additive. The candidate policies are outside production Flux composition. A future cutover must first prove cold source access, artifact delivery, API and event paths and then retire the generated policies through the bootstrap overlay. Keep the policy owner downstream of bootstrap and verify rollback from a workstation using direct Kubernetes and Talos access. [Flux policy review](https://github.com/RovxBot/homelab-infra/pull/2425) · [Disaster recovery rehearsal](Disaster-Recovery#network-policy-rollback-rehearsal)
+Bootstrap policies allow namespace-wide egress, intra-namespace ingress, metrics and notification ingress. Cilium combines allowances from policies that select the same direction. When changing bootstrap connectivity, verify Git source access, artifact delivery and the API and event paths. Keep [direct control-plane access](Disaster-Recovery#direct-control-plane-access) available for recovery.
 
 ### Admission connectivity
 
-Kyverno admission and cleanup each receive API server calls on Service TCP 443, translated to backend TCP 9443. Kyverno maintains the CA and serving Secrets, and the API server trusts the configured webhook CA bundles. The policy candidates are outside production Flux composition. Before isolating a webhook, qualify the source identity from each control plane, verify kubelet probes and certificate rotation, and rehearse direct rollback with Flux and DNS unavailable. [Kyverno policy review](https://github.com/RovxBot/homelab-infra/pull/2426)
-
-On 6 December 2026 ACDT, Flux converged on `64aa6c093b240c90aed56dfefbd55fb05d9aba44`. All 35 active Kustomizations and nine HelmReleases were Ready at current generation. All eight Flux and Kyverno candidate policies were absent from the cluster, and Cilium enforcement was `never`. The cold-source and enforcing admission tests remain pending. [Tracking and acceptance](https://github.com/RovxBot/homelab-infra/issues/2350)
-
-## Procedure provenance
-
-Consolidated from [flux-bootstrap-maintenance](https://github.com/RovxBot/homelab-infra/blob/4468df762841f1341d1e1061f25f0e0b29da67e0/docs/runbooks/flux-bootstrap-maintenance.md) under [documentation cleanup PR](https://github.com/RovxBot/homelab-infra/pull/2314). These immutable sources preserve the original observations and rollback context; this documentation edit performs no deployment or new runtime qualification.
+The API server calls the Kyverno admission and cleanup Services on TCP 443. Kubernetes translates this to backend TCP 9443. Kyverno manages the serving Secrets and the webhook CA bundles. When changing this path, verify the source identity from each control-plane node, kubelet probes and certificate rotation.
 
 ## cert-manager installation and recovery
 
-The `cert-manager` Flux Kustomization installs the pinned official OCI chart in a Restricted namespace after infrastructure and Kyverno policies are Ready. The v1.20.5 controller installation was accepted on 4 December 2026. The chart retains its six CRDs on uninstall. The cert-manager controller has chart-provided cluster-wide certificate and Secret permissions. Restrict issuance configuration to trusted GitOps owners and scope each DNS credential to its validation zone. [Installation review](https://github.com/RovxBot/homelab-infra/pull/2397) · [Live acceptance](https://github.com/RovxBot/homelab-infra/issues/2389#issuecomment-7407707647)
+The `cert-manager` Flux Kustomization installs the official OCI chart in a Restricted namespace after infrastructure and Kyverno policies are Ready. The controller, cainjector and webhook handle issuance, CA injection and admission. The chart retains its six CRDs on uninstall. Scope DNS credentials to their validation zones and restrict Issuer configuration to trusted GitOps owners. [cert-manager manifests](https://github.com/RovxBot/homelab-infra/tree/main/infra/cert-manager)
 
 1. Before merging an installation or upgrade, verify the OCI signature and matching chart and five image pins, fresh image scans, supported Kubernetes versions, admission and CRD checks, Flux dependency readiness, and scheduling headroom. For an initial installation, check for competing cert-manager resources and existing CA-injection targets.
 2. After the reviewed merge, verify the root and child Flux revisions. Check the OCIRepository and HelmRelease Ready conditions, source artifact digest, and running image IDs against the reviewed index and platform digests. Check that all three Deployments are Available and inspect restarts and scheduling errors. The Helm startup API hook exercises server-side dry run. Helm normally removes the Job after success.
@@ -110,7 +104,7 @@ The `cert-manager` Flux Kustomization installs the pinned official OCI chart in 
 
 Use separate Flux phases for an approved consumer's namespace and SOPS credential, Issuer, and Certificate. Gate the Issuer on credential and controller readiness, the Certificate on Issuer readiness, and consumers on both Certificate readiness and the expected Secret. Preserve CRDs, consumer namespaces, and generated Secrets during incident recovery. Keep access-controlled encrypted backups of the Flux age identity and any required ACME account keys and TLS keypairs. For recovery, restore Flux dependencies and the webhook first, decrypt the reviewed owner inputs, and restore any still-valid uncompromised keys to their expected namespaces and names. Qualify staging before ordering an unproven replacement.
 
-The reviewed cert-manager connectivity candidates and staging test fixture are outside production Flux. The controller and startup hook use the Kubernetes API. Webhook ingress stays non-isolating pending qualification of each control-plane origin. ACME and Cloudflare use HTTPS. The current DNS-01 self-check uses recursive discovery and direct authoritative queries. The candidates and fixture were absent at the 6 December 2026 ACDT post-merge check. [Connectivity preparation](https://github.com/RovxBot/homelab-infra/pull/2428) · [Pilot qualification](Cloudflare-Tunnel#production-and-pilot-gates)
+The controller and startup hook use the Kubernetes API. ACME and Cloudflare API requests use HTTPS. DNS-01 self-checks use recursive discovery and direct authoritative queries. See [certificate management](Certificate-Management) for certificate operations.
 
 ## Check reconciliation
 

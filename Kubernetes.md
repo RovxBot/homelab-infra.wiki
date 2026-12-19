@@ -26,13 +26,13 @@ A reviewed opt-in contract allows Flux to manage four namespace defaults togethe
 The `policy-check` namespace is the verified example. Label-only enrolment is unsupported, and lifecycle/prune protections require a reviewed decommission sequence. Existing namespaces are **not** implicitly migrated to this contract.
 
 > [!IMPORTANT]
-> A declared `default-deny` NetworkPolicy does not currently isolate pods. Cilium runs with `policyEnforcementMode: never`.
+> Cilium runs with `policyEnforcementMode: default`. An applied policy can isolate the selected Pod in the specified direction. Verify live selectors and allowed paths before relying on a policy.
 
 The [namespace onboarding contract](https://github.com/RovxBot/homelab-infra/blob/main/infra/namespace-defaults/README.md) owns the exact bundle and validation procedure. See [[Flux GitOps]].
 
 ## Security boundaries
 
-Normal human access uses three Entra application roles mapped to Kubernetes RBAC. Workload controllers use dedicated ServiceAccounts. PSA and Kyverno provide preventive controls; Kubescape performs separate posture and vulnerability assessments.
+Normal human access uses three Entra application roles mapped to Kubernetes RBAC. Workload controllers use dedicated ServiceAccounts. PSA and Kyverno provide preventive controls; StackRox Central and Scanner V4 provide the separate assessment platform. See [[StackRox]] for active capabilities.
 
 The operator role is privileged in practice: `pods/exec`, attach and port-forwarding can expose application credentials even without direct Secret API permissions. See [[Kubernetes RBAC]] and [[Identity and Access]].
 

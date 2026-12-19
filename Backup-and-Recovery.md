@@ -4,12 +4,6 @@
 
 Off-site recovery for `cooked-k8s` combines Longhorn volume backups, application-specific Restic repositories and independently encrypted recovery material. These are distinct from local Longhorn replicas, declarative GitOps configuration and short-lived snapshots.
 
-## Pending dedicated application retirement
-
-OpenBrew permanent retirement is approved; execution remains gated by review and acceptance of [PR #2330](https://github.com/RovxBot/homelab-infra/pull/2330). The [#2299 inventory and procedure](https://github.com/RovxBot/homelab-infra/issues/2299) identifies only the dedicated 20 GiB database and 5 GiB media volumes and their backup history. Protected PVCs and namespace are not removed during PR preparation. Require exact UID/ownership checks and no remaining workload, attachment, snapshot, clone or restore consumer before maintainer deletion.
-
-Shared B2 buckets, shared backup blocks, unrelated recovery points and all cluster-wide SystemBackups are preserved. Native `Backup` objects named `system-backup-*` are volume recovery points, distinct from cluster-wide `SystemBackup` archives. Preserved archives may still describe the retired namespace; any later restore must review and exclude retired identities before replay. The existing retention helper preserves a latest recovery point and is not authorization to purge all application history. No permanent deletion or recovery acceptance is claimed here.
-
 ## Recovery layers
 
 | Layer | Protects against | Does not by itself prove |
@@ -24,7 +18,7 @@ Shared B2 buckets, shared backup blocks, unrelated recovery points and all clust
 
 | Workload | Schedule | Retained recovery points |
 | --- | --- | --- |
-| Longhorn system and volumes | Sunday 04:15 UTC, suspended | Data-inclusive system archive, successful only when Ready |
+| Longhorn system and volumes | Sunday 04:15 UTC, enabled | Data-inclusive system archive, successful only when Ready |
 | Longhorn cleanup | Sunday 05:00 UTC, suspended | Runs only after qualifying current backup |
 | Immich uploads | 1st and 15th, 04:45 UTC | Latest matching Restic snapshot |
 | Gitea cold capture | Daily 02:15 Australia/Adelaide | 14 daily, 8 weekly, 12 monthly |
@@ -36,9 +30,9 @@ These are scheduling intervals, not guarantees that an up-to-date, usable recove
 
 The Kubernetes capture CronJob creates a Longhorn SystemBackup with `volumeBackupPolicy: always` and succeeds only when that archive is Ready. Inspect native controller status for a failed archive. A separate retention CronJob checks completed recovery points and associated volume data before retiring historical backups. Retired volumes retain their latest remote recovery point until explicit authorisation.
 
-The production CronJob inventory on 6 December 2026 ACDT showed both replacement capture and guarded retention suspended and the previous native CronJob absent. The Job inventory showed no unfinished native capture Job. Direct confirmation of the old RecurringJob and recovery qualification remain pending. Keep retention paused until independent remote reads, restore evidence and storage headroom are verified. [Containment change](https://github.com/RovxBot/homelab-infra/pull/2435) · [Recovery tracking](https://github.com/RovxBot/homelab-infra/issues/2432)
+The weekly capture CronJob is enabled. Guarded retention is suspended. Check the Ready system archive and its Completed remote volume backups before using a recovery point.
 
-For manually reviewed pre/post-maintenance captures, follow the [Longhorn backup runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/longhorn-volume-backups.md). The [pending consolidation](Longhorn-Maintenance#manual-recovery-captures) replaces fixed-date examples with a reusable procedure and preserves unique names, phase/version labels, server-side dry-run, healthy replicas, backup freshness and isolated restore verification. Original manifest links remain immutable history with completion unverified. Credential verification remains a separate metadata-only check with `volumeBackupPolicy: disabled`.
+Use the [manual recovery capture procedure](Longhorn-Maintenance#manual-recovery-captures) for pre- and post-maintenance backups. Credential verification uses a separate metadata-only archive with `volumeBackupPolicy: disabled`.
 
 The backup represents live volume state. An application with transactional requirements may need database log recovery or an application-specific export. The existing isolated Gatus/SQLite restoration test is evidence for that **particular** snapshot, not every workload.
 
@@ -70,7 +64,7 @@ kubectl -n immich get cronjob,job
 kubectl -n gitea get cronjob,job
 ```
 
-Qualify Longhorn volume and system archive paths separately from the Kubernetes retention worker, and independently verify the newest remotely readable recovery points. Run synthetic Immich photo and Gitea database and repository backup and restore with dedicated destinations and keys. Verify node-origin storage mounts, distinguish CronJob completion from a Ready archive, and keep existing recovery points when a capture fails. The [backup connectivity candidates](https://github.com/RovxBot/homelab-infra/pull/2434) are staged outside production Flux roots. Runtime qualification is pending. [Weekly Longhorn archive incident](https://github.com/RovxBot/homelab-infra/issues/2432).
+Check Longhorn volume backups and system archives separately. Confirm the newest required recovery point is readable from the remote store. For Immich and Gitea, verify that the recovered media or repository files match the recovered database before putting the application back into service.
 
 For Gitea's approved isolated test:
 
@@ -81,11 +75,11 @@ kubectl -n gitea get jobs,pvc -l app=gitea-restore-test
 
 Review the [Gitea backup and restore runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/gitea/backup-restore.md) before running it; retained evidence PVCs require deliberate cleanup.
 
-## Recovery credentials and assessment evidence
+## Recovery credentials
 
 Independent encrypted archives hold the identities and credentials needed to access remote repositories and reconstruct the environment. Never store the only decryption key in the system it unlocks.
 
-Kubescape assessment databases and reports use Longhorn storage, but the presence of volume backups does not prove assessment-state application restore has been qualified. Scanner cache freshness and source provenance must be independently re-established after recovery.
+Use the [WotLK MySQL recovery procedure](AzerothCore-WotLK#mysql-configuration-and-recovery) for the realm database and the [StackRox runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/stackrox.md) for Central and Scanner V4 data.
 
 ## Monitor failures
 
@@ -93,7 +87,7 @@ Gatus monitors Gitea's `/backupz` endpoint for recent successful captures and re
 
 ## Related pages
 
-- [[Longhorn]] · [[Backblaze B2]] · [[SOPS and Secrets]] · [[Kubescape]]
+- [[Longhorn]] · [[Backblaze B2]] · [[SOPS and Secrets]] · [[StackRox]]
 - [Longhorn recovery runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/longhorn-volume-backups.md).
 - [Immich Restic Job](https://github.com/RovxBot/homelab-infra/blob/main/infra/backups/restic-immich-photos.yaml).
 - [Gitea recovery procedures](https://github.com/RovxBot/homelab-infra/blob/main/docs/gitea/backup-restore.md).

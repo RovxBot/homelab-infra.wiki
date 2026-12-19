@@ -43,7 +43,7 @@ The node-specific call reports additional Longhorn replica/attachment load. Repl
 | Gitea runners / build toolchains | Drain active jobs and preserve runner registrations |
 | Stateful applications | Validate independent backup and application-specific restore path |
 
-Cilium remains the primary CNI using Geneve; kube-proxy remains enabled, and NetworkPolicy enforcement remains intentionally `never`. Never reactivate Flannel or historical dual-overlay migration steps as routine repair. Any Cilium upgrade must be validated against the [Cilium health gate](Cilium#health-gate).
+Cilium provides Geneve Pod networking with `default` policy enforcement. kube-proxy handles Services. Run the [Cilium health gate](Cilium#health-gate) before and after a Cilium upgrade.
 
 ## Node and storage maintenance
 
@@ -53,7 +53,7 @@ Longhorn changes need independent storage gates. For guarded engine upgrades the
 
 Read the [Longhorn engine upgrade runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/longhorn-engine-upgrades.md) and [pre-maintenance backup runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/runbooks/longhorn-volume-backups.md) before initiating changes.
 
-The [pending pre/post-upgrade backup consolidation](Longhorn-Maintenance#manual-recovery-captures) provides the proposed reusable manual capture procedure and immutable original examples. Require the pre-maintenance recovery gates before changes and full version/process/RWX convergence before a post-upgrade capture; historical examples do not establish completed backups or restores.
+Use the [manual recovery capture procedure](Longhorn-Maintenance#manual-recovery-captures) before and after maintenance. For the post-upgrade capture, first verify that Longhorn components and RWX exports have converged and that applications can access their data.
 
 ## Changes managed through GitOps
 

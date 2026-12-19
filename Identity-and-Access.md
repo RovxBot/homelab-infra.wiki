@@ -29,9 +29,9 @@ Entra proves identity; Kubernetes RBAC and application-local permissions determi
 | Cloudflare Access | Selected protected web routes |
 | SOPS / age | Encryption of Git-stored credentials |
 | PSA and Kyverno | Preventive workload admission and governance |
-| Kubescape | Posture and vulnerability assessment; scoped runtime canary |
+| StackRox | Central and Scanner V4 for deployment and image assessment |
 
-Security assessment does not replace preventive enforcement. Kubescape reports findings and coverage; it does not automatically change workloads or act as a second admission-policy authority.
+Kyverno and PSA own preventive enforcement. Zabbix reports policy assurance and assessment health. Operators review findings and deliver approved fixes through GitOps.
 
 ## Application authentication
 
@@ -57,14 +57,7 @@ Private keys, tenant-specific object identifiers, archive passphrases and render
 
 ## Preventive and detective security
 
-PSA and Kyverno restrict admitted workloads, while Kubescape assesses selected running workloads and configuration. Gatus monitors assessment health and freshness; human-reviewed Git changes and Flux reconcile fixes.
-
-- Preventive policy decisions are independent of image scanning.
-- A completed assessment may contain failed controls or known CVEs.
-- Runtime detection currently uses a deliberately limited single-worker canary.
-- Full-cluster scan coverage and automatic remediation are not claimed.
-
-See [[Kubescape]] for scope and acceptance evidence.
+PSA and Kyverno constrain which workloads Kubernetes admits. The scheduled Kyverno assurance job and Zabbix track policy inventory and exception review. StackRox Central and Scanner V4 are deployed for assessment, and SecuredCluster runtime collection remains inactive. See [StackRox](StackRox) and [Monitoring and alerts](Monitoring-and-Alerts#private-dns-and-security-monitoring).
 
 ## Review access
 
@@ -74,9 +67,9 @@ A removal from Entra may not immediately invalidate existing application session
 
 ### MCP portal access
 
-Reuse the existing three Entra groups, cumulative Access policies and dedicated pilot app. The first private Kubernetes connection uses the existing Diagnostics portal with owner-only upstream assignment and per-user OAuth. Before expanding access, qualify group overlap, downgrade and revocation, then check selection, direct calls and native Toolbox and Code Mode against the approved upstream tool catalog. [Pilot identity and qualification](https://github.com/RovxBot/homelab-infra/pull/2438)
+The private MCP Portal uses owner-only profiles for Kubernetes and Gitea. Delegated OAuth identifies the operator and Gateway limits requests to approved routes. The Zabbix profile exposes read-only monitoring queries. [Cloudflare MCP Portals](Cloudflare-MCP-Portals)
 
 ## Related pages
 
-- [[Microsoft Entra ID]] · [[Kubernetes RBAC]] · [[SOPS and Secrets]] · [[Kubescape]]
+- [[Microsoft Entra ID]] · [[Kubernetes RBAC]] · [[SOPS and Secrets]] · [[StackRox]]
 - [[Cloudflare Tunnel]] · [[WireGuard]].

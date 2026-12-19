@@ -33,24 +33,18 @@ Gitea's repository protection service provides `/healthz`, `/mirrorz` and `/back
 
 ## Repository ownership
 
-On **10 November 2026**, `github-dr/wowdecomp` became the writable **primary** repository in Gitea. GitHub imports for this repository were stopped. Its native issues, releases and working history continue locally. `github-dr/wowdecomp15595` remains a frozen reference copy. Previously mirrored references and protection bundles are retained for recovery.
+`github-dr/wowdecomp` is the writable primary for source, issues, releases and development history. GitHub imports are disabled for this repository. `github-dr/wowdecomp15595` is a frozen reference copy. Recovery uses protected refs and repository bundles.
 
 > [!WARNING]
 > Do not re-enable historic GitHub-to-Gitea imports against the writable primary or treat a 403/404 on GitHub as approval to overwrite or delete local refs. Compare histories in disposable clones before any directional change.
 
-Gitea also hosts private development runners, Actions and a Gitea OAuth MCP endpoint at `https://git.cooked.beer/mcp`. This is **not** the Kubernetes Diagnostics MCP endpoint, which uses a separate application and service identity.
+Gitea hosts private development runners, Actions and the OAuth endpoint at `https://git.cooked.beer/mcp`. The Cloudflare MCP Portal also connects to a private Gitea upstream with an owner-gated access profile. Repository operations follow the authenticated Gitea user’s permissions. [Cloudflare MCP Portals](Cloudflare-MCP-Portals)
 
-### Historical mirror-only exercise
+### Test mirror failover
 
-The retained `ops/gitea/failover-exercise.py` requires an existing protected read-only pull mirror. Its unchanged default source, `wowdecomp`, is now the writable primary and is **ineligible**. The script checks `mirror: true` before creating its scratch target and again at the end; preserve that guard.
+The failover exercise requires a protected read-only pull mirror. Verify the source identity, `mirror: true`, read-only role and expected reference commit before running the exercise. The writable primary uses the [cold-backup recovery procedure](https://github.com/RovxBot/homelab-infra/blob/main/docs/gitea/backup-restore.md).
 
-Before any exercise, explicitly select an eligible source from the fixed `github-dr/wowdecomp` / `github-dr/wowdecomp15595` allowlist and pass its name with `--source`. Through a trusted localhost recovery connection, use the dedicated read-only source credential to confirm the exact repository identity, `mirror: true`, protected read-only role, permissions, accepted refs/default branch and required reference commit. `wowdecomp15595` is a frozen reference candidate, not a claim of fresh eligibility. Retain evidence privately and verify existing protection bundles and independent recovery points remain available.
-
-**If no eligible protected read-only mirror exists, or preflight cannot verify one, do not execute the exercise.** Do not re-enable mirroring, change source protection or promote a repository to make it eligible. A role-aware successor requires separate review.
-
-Writes belong only to a disposable `ci/dr-test-*` copy using a separate CI-owner credential; production sources receive only reads. Verify source roles and refs afterwards. The script's mirror checks do not compare refs. Optional generated CI workflows still fetch the fixed product/reference sources; `--source` does not retarget those checkouts. Review workflow inputs, read-only token access and runner labels separately, and inspect actual runs/artifacts. A scratch PR merge does not establish CI success or a fresh production restore. Preserve the independent backup, isolated restore and bootstrap requirements below.
-
-The detailed [mirror-only procedure at b35c0d70](https://github.com/RovxBot/homelab-infra/blob/b35c0d70f5dd54e86a6290875f765e30e2a9f640/docs/gitea/github-failover.md#safe-exercise) retains the explicit-source invocation and recovery gates, proposed in [documentation PR #2322](https://github.com/RovxBot/homelab-infra/pull/2322) under the accepted [batch 2 guidance](https://github.com/RovxBot/homelab-infra/issues/2296#issuecomment-7186068395). PR review and CI assessment remain pending. This documentation correction makes no script or production change and claims no new exercise or private repository inspection.
+Provide an eligible mirror using `--source` and keep writes confined to the disposable scratch repository. Follow the [mirror failover procedure](https://github.com/RovxBot/homelab-infra/blob/main/docs/gitea/github-failover.md#safe-exercise) for source selection and verification.
 
 ## Identity, storage and network
 
@@ -66,21 +60,19 @@ Gitea uses a standalone Flux application, a supported Helm chart, one external P
 
 Dedicated retained claims protect repositories, LFS, artifacts/configuration, PostgreSQL and protection state. Longhorn replication is not an independent backup. Preserve off-cluster encrypted bootstrap material plus exported chart/image inputs so recovery does not depend on the failed Git service or cluster.
 
-Exactly the two named development/reference repositories are protected; action copies and infrastructure recovery inputs are separate, explicit dependencies. Account-wide discovery is not part of recovery. Historical guarded mirroring and its verified previous-ref bundles are documented in the retained [repository mirroring procedure](https://github.com/RovxBot/homelab-infra/blob/main/docs/gitea/repository-mirroring.md); imports remain stopped for the writable primary. No upstream error authorises deletion or ref replacement.
+Repository protection covers the two managed development and reference repositories. Action copies and infrastructure bootstrap inputs have separate backup paths. [Gitea operating procedures](https://github.com/RovxBot/homelab-infra/blob/main/docs/gitea/operations.md)
 
-Runners use native Kubernetes job pods, separate controller/job namespaces and narrow namespace RBAC. There is no Docker-in-Docker or advertised Windows/macOS capacity. The original single-job planning limit is historical; the current two pools advertise four jobs each, with actual scheduling constrained by resources and quotas; see [[Gitea Runners]]. Exercise changes in writable scratch repositories, retain the original GitHub workflows and use local checkout/action URLs during recovery. An external registry cache alone does not make recovery independent of GitHub.
+Gitea Actions uses two Linux runner pools backed by Kubernetes job Pods. Each pool advertises four jobs. Kubernetes quotas and available resources govern actual scheduling. During a recovery exercise, use writable scratch repositories and local checkout and action URLs. [Gitea runners](Gitea-Runners)
 
-Cilium policy enforcement remains `never`; NetworkPolicies document intended traffic and provide no isolation guarantee. Job pods carry no Kubernetes token or host access and are not privileged. Preserve the existing admission controls and the image-bound root/`SYS_PTRACE` exception for LeakSanitizer; see [[Gitea Runners]]. SOPS decryption identities stay out of runner pods.
+Runner job Pods use namespace-scoped admission controls and ephemeral storage. They run without Kubernetes API tokens, host access or SOPS decryption identities. The LeakSanitizer workload uses a reviewed, image-bound root and `SYS_PTRACE` exception. See [[Gitea Runners]].
 
 Gatus's GitHub issue channel depends on GitHub. During an outage inspect local dashboard/log evidence; remote GitHub notifications are not an independent offline alert path.
-
-The superseded 31 October platform inventory is retained in the immutable source below. Its node pressure, software versions, DNS preflight and “GitHub remains primary” statement are historical observations, not current operating instructions. Use the repository-role section above and the retained [operations/acceptance ledger](https://github.com/RovxBot/homelab-infra/blob/main/docs/gitea/operations.md) for the later writable-primary transition and its recovery procedures.
 
 ## Backup and recovery
 
 The daily `gitea-cold-backup` CronJob runs at **02:15 Australia/Adelaide**. It preflights connectivity, locks and staging capacity, stops application writers, captures PostgreSQL and repository data together, then uploads the encrypted Restic recovery point to an independent B2 repository. Retention is **14 daily, 8 weekly, 12 monthly**; repository pruning is a separate reviewed operation.
 
-Cold capture entails a planned service interruption. A failed or killed Job can require operator intervention to bring Gitea and its protection service back into their expected state. Use the [backup and restore runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/gitea/backup-restore.md), not ad hoc PVC modification. Isolated restore testing verifies database and Git content in new storage without replacing production claims.
+Cold capture briefly interrupts service while the job stops writers. If cleanup fails, restore the expected Gitea and protection-service state using the [backup and restore runbook](https://github.com/RovxBot/homelab-infra/blob/main/docs/gitea/backup-restore.md). An isolated restore verifies the database and Git content in separate storage.
 
 A separately encrypted bootstrap archive preserves credentials and the inputs required to recover the Git platform even when the local Git or cluster services are unavailable.
 
@@ -103,10 +95,6 @@ Healthy operation requires Gitea, PostgreSQL and the protection service to be re
 | CI queued | [[Gitea Runners]] capacity, job namespaces and admission |
 | Cold backup failed | Preflight reason, maintenance lock and restore state |
 | Repository health alert | Local role/ref invariants and protection service |
-
-## Procedure provenance
-
-Consolidated from [architecture](https://github.com/RovxBot/homelab-infra/blob/4468df762841f1341d1e1061f25f0e0b29da67e0/docs/gitea/architecture.md) under [documentation cleanup PR](https://github.com/RovxBot/homelab-infra/pull/2314). These immutable sources preserve the original observations and rollback context; this documentation edit performs no deployment or new runtime qualification.
 
 ## Related pages
 
